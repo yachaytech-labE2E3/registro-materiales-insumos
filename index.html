@@ -2314,25 +2314,34 @@
           
           const excludeDeliveryId = editingRecord.id;
           
+          
           for (const item of items) {
               const available = getAvailableStock(
                   item.materialId,
                   excludeDeliveryId
               );
           
+              const previousItem = existing.items.find(
+                  oldItem => oldItem.materialId === item.materialId
+              );
+          
+              const previousQuantity = Number(
+                  previousItem?.quantity || 0
+              );
+          
+              const material = materialsCatalog.find(
+                  m => m.id === item.materialId
+              );
+          
               let quantityToValidate = Number(item.quantity);
           
-              // En una entrega confirmada, el stock ya fue descontado.
-              // Solo validar el aumento respecto a la cantidad anterior.
-              if (existing.status === "confirmada") {
-                  const previousItem = existing.items.find(
-                      oldItem => oldItem.materialId === item.materialId
-                  );
-          
-                  const previousQuantity = Number(
-                      previousItem?.quantity || 0
-                  );
-          
+              // Los consumibles ya fueron descontados al agendarse.
+              // Al editar una entrega pendiente, validar únicamente
+              // las unidades adicionales solicitadas.
+              if (
+                  existing.status === "confirmada" ||
+                  material?.item_type === "Consumible"
+              ) {
                   quantityToValidate = Math.max(
                       0,
                       Number(item.quantity) - previousQuantity
@@ -2348,6 +2357,7 @@
                   return;
               }
           }
+
 
 
           // Actualizar la entrega directamente en Supabase
