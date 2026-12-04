@@ -1687,6 +1687,16 @@
     document.querySelectorAll("[data-add]").forEach(btn=>btn.addEventListener("click",()=>materialRow(btn.dataset.add)));
     materialRow("deliveryLines");materialRow("returnLines");
 
+    function isConsumable(item) {
+        const materialId = item.materialId || item.material_id;
+    
+        const material = materialsCatalog.find(
+            m => m.id === materialId
+        );
+    
+        return material?.item_type === "Consumible";
+    }
+
     function getPendingQuantity(delivery, item) {
 
         const deliveryItemId = item.id || item.deliveryItemId;
@@ -1717,8 +1727,12 @@
     
         const stock = Number(material.current_stock) || 0;
     
-        // Sumar las cantidades reservadas en entregas pendientes.
-        // Al editar, excluir la entrega que se está modificando.
+        // Los consumibles ya fueron descontados al agendarse.
+        // Los demás materiales todavía deben reservarse en la interfaz.
+        if (material.item_type === "Consumible") {
+            return stock;
+        }
+    
         const reserved = state.deliveries
             .filter(delivery =>
                 delivery.status === "pendiente" &&
@@ -1773,15 +1787,23 @@
                 d => d.id === editingRecord.id
             );
     
-            if (existing && existing.status === "confirmada") {
+            if (existing) {
                 const recoverableQuantity = existing.items
                     .filter(item => item.materialId === materialId)
-                    .reduce(
-                        (total, item) =>
-                            total + getPendingQuantity(existing, item),
-                        0
-                    );
-    
+                    .reduce((total, item) => {
+                        if (isConsumable(item)) {
+                            // El stock del consumible ya se descontó.
+                            // Al editar, recuperar el límite original de esa línea.
+                            return total + Number(item.quantity || 0);
+                        }
+            
+                        if (existing.status === "confirmada") {
+                            return total + getPendingQuantity(existing, item);
+                        }
+            
+                        return total;
+                    }, 0);
+            
                 available += recoverableQuantity;
             }
         }
@@ -1812,16 +1834,11 @@
     }
 
     
-    function hasPendingMaterials(delivery){
-      return delivery.items.some(item=>
-        getPendingQuantity(delivery,item)>0
-      );
-    }    
-    
-    function hasPendingMaterials(delivery){
-      return delivery.items.some(item=>
-        getPendingQuantity(delivery,item)>0
-      );
+    function hasPendingMaterials(delivery) {
+        return delivery.items.some(item =>
+            !isConsumable(item) &&
+            getPendingQuantity(delivery, item) > 0
+        );
     }
     
     
@@ -2070,7 +2087,10 @@
     
         // Mostrar únicamente materiales que todavía tienen saldo
         const materialsText=d.items
-          .filter(item=>getPendingQuantity(d,item)>0)
+          .filter(item =>
+              !isConsumable(item) &&
+              getPendingQuantity(d,item)>0
+          )
           .map(item=>{
             const pending=getPendingQuantity(d,item);
             return `${pending} ${item.unit} ${item.material}`;
@@ -2177,7 +2197,10 @@
       
       // Mostrar únicamente materiales con saldo pendiente
       d.items
-        .filter(item=>getPendingQuantity(d,item)>0)
+        .filter(item =>
+            !isConsumable(item) &&
+            getPendingQuantity(d,item)>0
+        )
         .forEach(item=>{
           const pending=getPendingQuantity(d,item);
       
@@ -2853,7 +2876,9 @@
       const box = document.getElementById("returnLines");
       box.innerHTML = "";
       
-      delivery.items.forEach(item => {
+      delivery.items
+          .filter(item => !isConsumable(item))
+          .forEach(item => {
       
           const currentReturnItem = r.items.find(
               x => x.deliveryItemId === item.id
@@ -3076,7 +3101,9 @@
       state.deliveries
         .filter(d=>d.deliveryConfirmed)
         .forEach(d=>{
-        d.items.forEach(item=>{
+        d.items
+          .filter(item => !isConsumable(item))
+          .forEach(item=>{
     
           // Buscar las devoluciones asociadas a esta entrega
           const matchingReturns=state.returns
