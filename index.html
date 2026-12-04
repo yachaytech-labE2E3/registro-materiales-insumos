@@ -1525,8 +1525,13 @@
             ).value)
             .filter(Boolean);
     
+        const isReturnForm = row.parentElement.id === "returnLines";
+
         let results = materialsCatalog
-            .filter(material => !usedByOthers.includes(material.id))
+            .filter(material =>
+                !usedByOthers.includes(material.id) &&
+                (!isReturnForm || material.item_type !== "Consumible")
+            )
             .map(material => ({
                 material,
                 score: normalizedQuery
@@ -2511,6 +2516,9 @@
             result?.message || "Supabase no confirmó el registro de la entrega."
           );
         }
+
+        // Actualizar el stock real después de reservar los consumibles
+        await loadMaterialsFromSupabase();
     
         // Incorporar la entrega guardada al estado de la aplicación
         const technicianSelect=form.elements["technician"];
