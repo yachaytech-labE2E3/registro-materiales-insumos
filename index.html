@@ -3603,6 +3603,9 @@
         // Recargar los datos reales desde Supabase
         await loadMaterialsFromSupabase();
         await loadDeliveriesFromSupabase();
+
+        // Actualizar los máximos del formulario de entregas
+        refreshDeliveryQuantityLimits();
         
         renderCalendarEvents();
         renderLoans();
