@@ -934,31 +934,27 @@
         SUPABASE_URL,
         SUPABASE_KEY
     );
-    // Detectar sesión de recuperación de contraseña
-    supabaseClient.auth.onAuthStateChange(async (event, session) => {
-
-        if(event === "PASSWORD_RECOVERY" && session){
     
-            const newPassword = prompt(
-                "Ingresa tu nueva contraseña:"
-            );
+    // Control de recuperación de contraseña
+    let passwordRecoveryInProgress =
+        new URLSearchParams(window.location.hash.slice(1)).get("type") === "recovery";
     
-            if(!newPassword || newPassword.length < 8){
-                alert("La contraseña debe tener al menos 8 caracteres.");
-                return;
-            }
+    let passwordRecoveryHandled = false;
     
-            const { error } = await supabaseClient.auth.updateUser({
-                password: newPassword
-            });
+    supabaseClient.auth.onAuthStateChange((event, session) => {
+        if (
+            event === "PASSWORD_RECOVERY" &&
+            session &&
+            !passwordRecoveryHandled
+        ) {
+            passwordRecoveryInProgress = true;
+            passwordRecoveryHandled = true;
     
-            if(error){
-                alert("No se pudo actualizar la contraseña: " + error.message);
-            }else{
-                alert("Contraseña actualizada correctamente.");
-            }
+            // Ejecutar fuera del callback de autenticación
+            setTimeout(() => handlePasswordRecovery(), 0);
         }
     });
+
     console.log("Cliente Supabase inicializado:", !!supabaseClient);
     
     // ==========================================
@@ -969,6 +965,69 @@
     const appContent = document.getElementById("appContent");
     const loginForm = document.getElementById("loginForm");
     const loginMessage = document.getElementById("loginMessage");
+
+    
+    async function handlePasswordRecovery() {
+        loginScreen.hidden = false;
+        appContent.hidden = true;
+    
+        while (true) {
+            const newPassword = prompt(
+                "Ingresa tu nueva contraseña (mínimo 8 caracteres):"
+            );
+    
+            if (newPassword === null) {
+                await supabaseClient.auth.signOut();
+                passwordRecoveryInProgress = false;
+    
+                window.history.replaceState(
+                    {},
+                    document.title,
+                    window.location.pathname + window.location.search
+                );
+    
+                loginMessage.textContent =
+                    "Recuperación cancelada. Puedes iniciar sesión nuevamente.";
+    
+                return;
+            }
+    
+            if (newPassword.length < 8) {
+                alert("La contraseña debe tener al menos 8 caracteres.");
+                continue;
+            }
+    
+            const { error } = await supabaseClient.auth.updateUser({
+                password: newPassword
+            });
+    
+            if (error) {
+                alert("No se pudo actualizar la contraseña: " + error.message);
+                continue;
+            }
+    
+            await supabaseClient.auth.signOut();
+    
+            passwordRecoveryInProgress = false;
+    
+            window.history.replaceState(
+                {},
+                document.title,
+                window.location.pathname + window.location.search
+            );
+    
+            loginForm.reset();
+    
+            loginMessage.textContent =
+                "Contraseña actualizada. Inicia sesión con tu nueva contraseña.";
+    
+            alert("Contraseña actualizada correctamente.");
+    
+            return;
+        }
+    }
+
+    
     const loginButton = document.getElementById("loginButton");
     
     // Mostrar la aplicación después de validar el perfil
@@ -1092,7 +1151,16 @@
             if (error) throw error;
     
             if (data.session) {
-                await validateUserAccess(data.session.user);
+                if (data.session) {
+
+                    if (passwordRecoveryInProgress) {
+                        loginScreen.hidden = false;
+                        appContent.hidden = true;
+                        return;
+                    }
+                
+                    await validateUserAccess(data.session.user);
+                }
             }
     
         } catch (error) {
