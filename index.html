@@ -1087,7 +1087,7 @@
             // La contraseña ya fue actualizada
             passwordRecoveryInProgress = false;
 
-            await supabaseClient.auth.signOut();
+            await supabaseClient.auth.signOut({ scope: "local" });
 
             window.history.replaceState(
                 {},
