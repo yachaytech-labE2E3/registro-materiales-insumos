@@ -835,6 +835,12 @@
                 <option value="48f5fd56-7479-46c3-a3cd-2b1fa25c651d">JOSE ANTONIO TOABANDA CONGACHA</option>
               </select>
             </div>
+            <div class="field" id="deliveredByField" hidden>
+              <label>Entregado por:</label>
+              <select name="deliveredByUserId">
+                <option value="">Seleccionar técnico/a</option>
+              </select>
+            </div>
             <div class="field"><label>Fecha</label><input type="date" name="date" required></div>
             <div class="field"><label>Hora</label><input type="time" name="time" required></div>
           </div>
@@ -1388,15 +1394,19 @@
         name: technician.full_name
       }));
     
-      // Llenar el selector de quien agenda la entrega
+      // Selector de quien agenda la entrega
       const deliverySelect =
         document.querySelector('#deliveryForm select[name="technician"]');
-    
-      // Llenar el selector de quien recibe la devolución
+      
+      // Selector de quien realizó la entrega
+      const deliveredBySelect =
+        document.querySelector('#deliveryForm select[name="deliveredByUserId"]');
+      
+      // Selector de quien recibe la devolución
       const returnSelect =
         document.querySelector('#returnForm select[name="technician"]');
-    
-      [deliverySelect, returnSelect].forEach(select => {
+      
+      [deliverySelect, deliveredBySelect, returnSelect].forEach(select => {
     
         if(!select) return;
     
@@ -2576,27 +2586,40 @@
 
 
           // Actualizar la entrega directamente en Supabase
+          const updateArgs = {
+            p_delivery_id: existing.id,
+            p_delivery_data: {
+              student_name: data.student,
+              tutor_name: data.tutor,
+              activity: data.activity,
+              project: data.project,
+              school: data.school,
+              scheduled_date: data.date,
+              scheduled_time: data.time,
+              notes: data.observation || ""
+            },
+            p_items: items.map(item => ({
+              material_id: item.materialId,
+              quantity: item.quantity
+            }))
+          };
+          
+          // Si la entrega ya está confirmada,
+          // incluir el técnico que realizó la entrega.
+          if (existing.deliveryConfirmed) {
+          
+            if (!data.deliveredByUserId) {
+              alert("Seleccione el técnico que realizó la entrega.");
+              return;
+            }
+          
+            updateArgs.p_confirmed_by_user_id =
+              data.deliveredByUserId;
+          }
+          
           const { data: result, error } = await supabaseClient.rpc(
             "update_delivery",
-            {
-              p_delivery_id: existing.id,
-
-              p_delivery_data: {
-                student_name: data.student,
-                tutor_name: data.tutor,
-                activity: data.activity,
-                project: data.project,
-                school: data.school,
-                scheduled_date: data.date,
-                scheduled_time: data.time,
-                notes: data.observation || ""
-              },
-
-              p_items: items.map(item => ({
-                material_id: item.materialId,
-                quantity: item.quantity
-              }))
-            }
+            updateArgs
           );
 
           if (error) {
@@ -3053,6 +3076,21 @@
     
         // Seleccionar el técnico que agendó la entrega
         form.elements["technician"].value = d.technician || "";
+
+        // Mostrar y seleccionar quien realizó la entrega
+        const deliveredByField =
+            document.getElementById("deliveredByField");
+        
+        const deliveredBySelect =
+            form.elements["deliveredByUserId"];
+        
+        deliveredByField.hidden = !d.deliveryConfirmed;
+        
+        deliveredBySelect.value =
+            d.deliveredByUserId || "";
+        
+        deliveredBySelect.required =
+            Boolean(d.deliveryConfirmed);
     
         // Cargar la escuela y los materiales
         setSchoolValue(form, d.school || "");
@@ -3104,10 +3142,14 @@
       select.dispatchEvent(new Event("change"));
     
       // Cargar los datos propios de la devolución
-      ["student","tutor","activity","project","technician","date","time","observation"]
+      ["student","tutor","activity","project","date","time","observation"]
         .forEach(key=>{
           form.elements[key].value=r[key]||"";
         });
+      
+      // Recuperar el técnico guardado en la devolución
+      form.elements["technician"].value =
+          r.technicianId || "";
     
       setSchoolValue(form,r.school||"");
     
