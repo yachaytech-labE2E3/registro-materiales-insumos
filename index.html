@@ -835,12 +835,6 @@
                 <option value="48f5fd56-7479-46c3-a3cd-2b1fa25c651d">JOSE ANTONIO TOABANDA CONGACHA</option>
               </select>
             </div>
-            <div class="field" id="deliveredByField" hidden>
-              <label>Entregado por:</label>
-              <select name="deliveredByUserId">
-                <option value="">Seleccionar técnico/a</option>
-              </select>
-            </div>
             <div class="field"><label>Fecha</label><input type="date" name="date" required></div>
             <div class="field"><label>Hora</label><input type="time" name="time" required></div>
           </div>
@@ -1398,15 +1392,12 @@
       const deliverySelect =
         document.querySelector('#deliveryForm select[name="technician"]');
       
-      // Selector de quien realizó la entrega
-      const deliveredBySelect =
-        document.querySelector('#deliveryForm select[name="deliveredByUserId"]');
       
       // Selector de quien recibe la devolución
       const returnSelect =
         document.querySelector('#returnForm select[name="technician"]');
       
-      [deliverySelect, deliveredBySelect, returnSelect].forEach(select => {
+      [deliverySelect, returnSelect].forEach(select => {
     
         if(!select) return;
     
@@ -2603,20 +2594,7 @@
               quantity: item.quantity
             }))
           };
-          
-          // Si la entrega ya está confirmada,
-          // incluir el técnico que realizó la entrega.
-          if (existing.deliveryConfirmed) {
-          
-            if (!data.deliveredByUserId) {
-              alert("Seleccione el técnico que realizó la entrega.");
-              return;
-            }
-          
-            updateArgs.p_confirmed_by_user_id =
-              data.deliveredByUserId;
-          }
-          
+                    
           const { data: result, error } = await supabaseClient.rpc(
             "update_delivery",
             updateArgs
@@ -3076,21 +3054,6 @@
     
         // Seleccionar el técnico que agendó la entrega
         form.elements["technician"].value = d.technician || "";
-
-        // Mostrar y seleccionar quien realizó la entrega
-        const deliveredByField =
-            document.getElementById("deliveredByField");
-        
-        const deliveredBySelect =
-            form.elements["deliveredByUserId"];
-        
-        deliveredByField.hidden = !d.deliveryConfirmed;
-        
-        deliveredBySelect.value =
-            d.deliveredByUserId || "";
-        
-        deliveredBySelect.required =
-            Boolean(d.deliveryConfirmed);
     
         // Cargar la escuela y los materiales
         setSchoolValue(form, d.school || "");
@@ -3932,12 +3895,51 @@
     
       try {
     
-        const { data: result, error } = await supabaseClient.rpc(
-          "confirm_delivery",
-          {
+        let functionName;
+        let functionArgs;
+        
+        if (delivery.deliveryConfirmed) {
+        
+          // Ya está confirmada: modificar el técnico responsable
+          functionName = "update_delivery";
+        
+          functionArgs = {
+            p_delivery_id: delivery.id,
+        
+            p_delivery_data: {
+              student_name: delivery.student,
+              tutor_name: delivery.tutor,
+              activity: delivery.activity,
+              project: delivery.project,
+              school: delivery.school,
+              scheduled_date: delivery.date,
+              scheduled_time: delivery.time,
+              notes: delivery.observation || ""
+            },
+        
+            p_items: delivery.items.map(item => ({
+              material_id: item.materialId,
+              quantity: item.quantity
+            })),
+        
+            p_confirmed_by_user_id: technician
+          };
+        
+        } else {
+        
+          // Está pendiente: confirmar normalmente
+          functionName = "confirm_delivery";
+        
+          functionArgs = {
             p_delivery_id: delivery.id,
             p_confirmed_by_user_id: technician
-          }
+          };
+        
+        }
+        
+        const { data: result, error } = await supabaseClient.rpc(
+          functionName,
+          functionArgs
         );
     
         if(error) throw error;
@@ -3969,7 +3971,11 @@
           showEvent({ event: updatedEvent });
         }
     
-        alert("Entrega confirmada y guardada correctamente en Supabase.");
+        alert(
+          delivery.deliveryConfirmed
+            ? "El técnico responsable se actualizó correctamente."
+            : "Entrega confirmada y guardada correctamente en Supabase."
+        );
     
       } catch(error) {
     
