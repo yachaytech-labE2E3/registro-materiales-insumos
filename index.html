@@ -1882,6 +1882,7 @@
     
         if (containerId === "returnLines") {
             quantityInput.required = false;
+            quantityInput.min = "0";
         }
     
         row.querySelector(".remove").addEventListener("click", () => {
@@ -2823,19 +2824,19 @@
             ...document.querySelectorAll("#returnLines .material-row")
         ];
     
-        const items = rows.map(row => {
+        const allItems = rows.map(row => {
             const quantityInput = row.querySelector('input[type="number"]');
             const unitInput = row.querySelector('input[aria-label="Unidad"]');
             const materialSelect = row.querySelector(
                 'select[aria-label="Material o insumo"]'
             );
-    
+
             const selectedMaterial = materialsCatalog.find(
                 material => material.id === materialSelect.value
             );
-    
+
             const quantityText = quantityInput.value.trim();
-    
+
             return {
                 deliveryItemId: row.dataset.deliveryItemId || "",
                 quantity: quantityText === "" ? 0 : Number(quantityText),
@@ -2843,7 +2844,13 @@
                 material: selectedMaterial?.description || "",
                 materialId: selectedMaterial?.id || ""
             };
-        }).filter(item => item.quantity > 0);
+        });
+
+        // Al editar, enviar también las líneas con cantidad cero.
+        // Al registrar una devolución nueva, enviar solo cantidades positivas.
+        const items = oldReturn
+            ? allItems
+            : allItems.filter(item => item.quantity > 0);
     
         if (!items.length) {
             alert("Ingrese una cantidad mayor que cero para al menos un material.");
@@ -2853,7 +2860,7 @@
         if (items.some(item =>
             !item.deliveryItemId ||
             !Number.isInteger(item.quantity) ||
-            item.quantity < 1 ||
+            quantity < 0 ||
             !item.materialId ||
             !item.unit
         )) {
@@ -3337,7 +3344,7 @@
     
           const returnedItems=matchingReturns.flatMap(r=>
             r.items
-              .filter(x=>x.material===item.material&&x.unit===item.unit)
+              .filter(x => x.material === item.material && x.unit === item.unit && Number(x.quantity) > 0)
               .map(x=>({
                 quantity:x.quantity,
                 date:r.date,
