@@ -936,7 +936,7 @@
           
               <button type="button" class="legend-filter"
                   data-calendar-filter="returned" aria-pressed="false">
-                  <i class="dot" style="background:#16A34A"></i>
+                  <i class="dot" style="background:#34D399"></i>
                   Devolución completa
               </button>
           
@@ -2274,7 +2274,7 @@
                 category = "confirmed";
     
             }else if(returnableItems.length > 0 && !hasPending){
-                eventColor = "#16A34A";
+                eventColor = "#34D399";
                 category = "returned";
     
             }else{
@@ -2292,7 +2292,9 @@
                     start:eventDate(d),
                     backgroundColor:eventColor,
                     borderColor:eventColor,
-                    textColor: category === "pending" ? "#172033" : "#ffffff",
+                    textColor: category === "pending" || category === "returned"
+                        ? "#064E3B"
+                        : "#ffffff",
                     extendedProps:{
                         calendarCategory:category,
                         details:{...d,kind:"delivery"}
