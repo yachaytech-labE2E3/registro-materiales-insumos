@@ -2856,11 +2856,11 @@
             alert("Ingrese una cantidad mayor que cero para al menos un material.");
             return;
         }
-    
+            
         if (items.some(item =>
             !item.deliveryItemId ||
             !Number.isInteger(item.quantity) ||
-            quantity < 0 ||
+            item.quantity < 0 ||
             !item.materialId ||
             !item.unit
         )) {
