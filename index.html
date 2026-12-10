@@ -918,19 +918,19 @@
           
               <button type="button" class="legend-filter"
                   data-calendar-filter="pending" aria-pressed="false">
-                  <i class="dot" style="background:	#F5C518"></i>
+                  <i class="dot" style="background:	#FDE68A"></i>
                   Entrega pendiente
               </button>
           
               <button type="button" class="legend-filter"
                   data-calendar-filter="confirmed" aria-pressed="false">
-                  <i class="dot" style="background:#2878E5"></i>
+                  <i class="dot" style="background:#93C5FD"></i>
                   Confirmada sin devolución
               </button>
           
               <button type="button" class="legend-filter"
                   data-calendar-filter="partial" aria-pressed="false">
-                  <i class="dot" style="background:#E53935"></i>
+                  <i class="dot" style="background:#FCA5A5"></i>
                   Devolución parcial
               </button>
           
@@ -942,7 +942,7 @@
           
               <button type="button" class="legend-filter"
                   data-calendar-filter="return" aria-pressed="false">
-                  <i class="dot" style="background:#9B72CF"></i>
+                  <i class="dot" style="background:#C4B5FD"></i>
                   Nota de devolución
               </button>
           </div>
@@ -2266,11 +2266,11 @@
             let category;
     
             if(!d.deliveryConfirmed){
-                eventColor = "#F5C518";
+                eventColor = "#FDE68A";
                 category = "pending";
     
             }else if(!hasReturnRecord){
-                eventColor = "#2878E5";
+                eventColor = "#93C5FD";
                 category = "confirmed";
     
             }else if(returnableItems.length > 0 && !hasPending){
@@ -2278,7 +2278,7 @@
                 category = "returned";
     
             }else{
-                eventColor = "#E53935";
+                eventColor = "#FCA5A5";
                 category = "partial";
             }
     
@@ -2292,9 +2292,12 @@
                     start:eventDate(d),
                     backgroundColor:eventColor,
                     borderColor:eventColor,
-                    textColor: category === "pending" || category === "returned"
-                        ? "#064E3B"
-                        : "#ffffff",
+                    textColor:
+                        category === "pending" ? "#78350F" :
+                        category === "confirmed" ? "#1E3A8A" :
+                        category === "partial" ? "#7F1D1D" :
+                        category === "returned" ? "#064E3B" :
+                        "#1E293B",
                     extendedProps:{
                         calendarCategory:category,
                         details:{...d,kind:"delivery"}
@@ -2325,7 +2328,7 @@
                         start:eventDate(r),
                         backgroundColor:"#9B72CF",
                         borderColor:"#9B72CF",
-                        textColor:"#ffffff",
+                        textColor:"#4C1D95",
                         extendedProps:{
                             calendarCategory:category,
                             details:{
