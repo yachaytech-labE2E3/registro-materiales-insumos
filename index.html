@@ -2172,52 +2172,87 @@
     
       return `${day}-${month}-${year}`;
     }
+    
     function renderCalendarEvents(){
-      if(!state.calendar) return;
+        if(!state.calendar) return;
     
-      state.calendar.removeAllEvents();
+        state.calendar.removeAllEvents();
     
-      // Mostrar todas las entregas
-      state.deliveries.forEach(d=>{
-      
-        // Amarillo: pendiente de confirmación
-        // Azul: entrega confirmada
-        const eventColor=d.deliveryConfirmed
-          ? "#2563eb"
-          : "#f4c542";
-      
-        state.calendar.addEvent({
-          title:`Entrega · ${d.student}`,
-          start:eventDate(d),
-          backgroundColor:eventColor,
-          borderColor:eventColor,
-          textColor:d.deliveryConfirmed ? "#ffffff" : "#1e293b",
-          extendedProps:{
-            details:{...d,kind:"delivery"}
-          }
-        });
-      });
+        // Mostrar las entregas con su estado de devolución
+        state.deliveries.forEach(d => {
     
-      // Mostrar todas las devoluciones
-      state.returns.forEach(r=>{
-        const delivery=state.deliveries.find(d=>d.id===r.deliveryId);
+            const relatedReturns = state.returns.filter(
+                r => r.deliveryId === d.id
+            );
     
-        state.calendar.addEvent({
-          title:`Devolución · ${r.student}`,
-          start:eventDate(r),
-          backgroundColor:"#16834a",
-          borderColor:"#16834a",
-          extendedProps:{
-            details:{
-              ...r,
-              kind:"return",
-              deliveryDate:delivery?.date||"",
-              deliveryTime:delivery?.time||""
+            const returnableItems = d.items.filter(
+                item => !isConsumable(item)
+            );
+    
+            const hasPending = returnableItems.some(
+                item => getPendingQuantity(d, item) > 0
+            );
+    
+            const hasReturnRecord = relatedReturns.length > 0;
+    
+            let eventColor;
+    
+            if(!d.deliveryConfirmed){
+                // Amarillo: entrega pendiente
+                eventColor = "#f4c542";
+    
+            }else if(!hasReturnRecord){
+                // Azul: confirmada sin devoluciones
+                eventColor = "#2563eb";
+    
+            }else if(returnableItems.length > 0 && !hasPending){
+                // Verde: todos los materiales retornables devueltos
+                eventColor = "#16834a";
+    
+            }else{
+                // Rojo: existe devolución, pero quedan materiales pendientes
+                eventColor = "#c62828";
             }
-          }
+    
+            state.calendar.addEvent({
+                title:`Entrega · ${d.student}`,
+                start:eventDate(d),
+                backgroundColor:eventColor,
+                borderColor:eventColor,
+                textColor:"#ffffff",
+                extendedProps:{
+                    details:{...d,kind:"delivery"}
+                }
+            });
         });
-      });
+    
+        // Mostrar únicamente devoluciones que tengan unidades positivas
+        state.returns
+            .filter(r => r.items.some(item => Number(item.quantity) > 0))
+            .forEach(r => {
+    
+                const delivery = state.deliveries.find(
+                    d => d.id === r.deliveryId
+                );
+    
+                state.calendar.addEvent({
+                    title:`Devolución · ${r.student}`,
+                    start:eventDate(r),
+                    backgroundColor:"#9B8AAE",
+                    borderColor:"#9B8AAE",
+                    textColor:"#ffffff",
+                    extendedProps:{
+                        details:{
+                            ...r,
+                            kind:"return",
+                            deliveryDate:delivery?.date || "",
+                            deliveryTime:delivery?.time || ""
+                        }
+                    }
+                });
+            });
     }
+
     function refreshDeliveryOptions(){
       const studentInput=document.getElementById("deliveryStudent");
       const previousDelivery=document.getElementById("deliveryLink").value;
