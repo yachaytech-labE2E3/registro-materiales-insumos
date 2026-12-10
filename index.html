@@ -981,20 +981,6 @@
             .get("type") === "recovery";
 
     let passwordRecoveryHandled = false;
-    
-    supabaseClient.auth.onAuthStateChange((event, session) => {
-        if (
-            event === "PASSWORD_RECOVERY" &&
-            session &&
-            !passwordRecoveryHandled
-        ) {
-            passwordRecoveryInProgress = true;
-            passwordRecoveryHandled = true;
-    
-            // Ejecutar fuera del callback de autenticación
-            setTimeout(() => handlePasswordRecovery(), 0);
-        }
-    });
 
     console.log("Cliente Supabase inicializado:", !!supabaseClient);
     
@@ -1070,16 +1056,34 @@
 
         recoveryMessage.textContent = "";
 
+        
         try {
-
+        
+            // Comprobar que la sesión de recuperación siga activa
+            const { data: sessionData, error: sessionError } =
+                await supabaseClient.auth.getSession();
+        
+            if (sessionError) {
+                throw sessionError;
+            }
+        
+            if (!sessionData.session) {
+                recoveryMessage.style.color = "#b42318";
+                recoveryMessage.textContent =
+                    "La sesión de recuperación ha expirado. Solicita un nuevo enlace.";
+        
+                return;
+            }
+        
+            // Actualizar contraseña una sola vez
             const { error } = await supabaseClient.auth.updateUser({
                 password: newPassword
             });
-
+        
             if (error) {
                 throw error;
             }
-
+          
             // La contraseña ya fue actualizada
             passwordRecoveryInProgress = false;
 
@@ -1268,13 +1272,32 @@
     
             if (error) throw error;
             
+            
             if (passwordRecoveryInProgress) {
+            
                 loginScreen.hidden = false;
                 appContent.hidden = true;
+            
+                if (!data.session) {
+            
+                    passwordRecoveryInProgress = false;
+            
+                    loginForm.hidden = false;
+                    passwordRecoveryForm.hidden = true;
+            
+                    loginMessage.style.color = "#b42318";
+                    loginMessage.textContent =
+                        "El enlace de recuperación no tiene una sesión válida. Solicita uno nuevo.";
+            
+                    return;
+                }
+            
                 loginForm.hidden = true;
                 passwordRecoveryForm.hidden = false;
+            
                 return;
             }
+
 
             if (data.session) {
                 await validateUserAccess(data.session.user);
