@@ -729,6 +729,46 @@
               <p id="loginMessage"></p>
   
           </form>
+          
+          <form id="passwordRecoveryForm" hidden>
+
+              <h2>Crear nueva contraseña</h2>
+              <p>La contraseña debe tener al menos 8 caracteres.</p>
+
+              <label for="newPassword">Nueva contraseña</label>
+              <input
+                  type="password"
+                  id="newPassword"
+                  minlength="8"
+                  required
+                  autocomplete="new-password"
+                  placeholder="Mínimo 8 caracteres"
+              >
+
+              <label for="confirmNewPassword">Confirmar contraseña</label>
+              <input
+                  type="password"
+                  id="confirmNewPassword"
+                  minlength="8"
+                  required
+                  autocomplete="new-password"
+                  placeholder="Repite tu contraseña"
+              >
+
+              <button type="submit" id="saveNewPasswordButton">
+                  Actualizar contraseña
+              </button>
+
+              <button type="button"
+                      id="cancelPasswordRecovery"
+                      class="forgot-password">
+                  Cancelar
+              </button>
+
+              <p id="recoveryMessage"></p>
+
+          </form>
+
       </div>
   </div>
   <div id="appContent" hidden>
@@ -937,8 +977,9 @@
     
     // Control de recuperación de contraseña
     let passwordRecoveryInProgress =
-        new URLSearchParams(window.location.hash.slice(1)).get("type") === "recovery";
-    
+        new URLSearchParams(window.location.hash.slice(1))
+            .get("type") === "recovery";
+
     let passwordRecoveryHandled = false;
     
     supabaseClient.auth.onAuthStateChange((event, session) => {
@@ -967,66 +1008,143 @@
     const loginMessage = document.getElementById("loginMessage");
 
     
-    async function handlePasswordRecovery() {
-        loginScreen.hidden = false;
-        appContent.hidden = true;
-    
-        while (true) {
-            const newPassword = prompt(
-                "Ingresa tu nueva contraseña (mínimo 8 caracteres):"
-            );
-    
-            if (newPassword === null) {
-                await supabaseClient.auth.signOut();
-                passwordRecoveryInProgress = false;
-    
-                window.history.replaceState(
-                    {},
-                    document.title,
-                    window.location.pathname + window.location.search
-                );
-    
-                loginMessage.textContent =
-                    "Recuperación cancelada. Puedes iniciar sesión nuevamente.";
-    
-                return;
-            }
-    
-            if (newPassword.length < 8) {
-                alert("La contraseña debe tener al menos 8 caracteres.");
-                continue;
-            }
-    
+    // ======================================
+    // FORMULARIO DE RECUPERACIÓN
+    // ======================================
+
+    const passwordRecoveryForm =
+        document.getElementById("passwordRecoveryForm");
+
+    const recoveryMessage =
+        document.getElementById("recoveryMessage");
+
+    const saveNewPasswordButton =
+        document.getElementById("saveNewPasswordButton");
+
+    // Detectar la sesión de recuperación
+    supabaseClient.auth.onAuthStateChange((event, session) => {
+
+        if (
+            event === "PASSWORD_RECOVERY" &&
+            session &&
+            !passwordRecoveryHandled
+        ) {
+            passwordRecoveryHandled = true;
+            passwordRecoveryInProgress = true;
+
+            loginScreen.hidden = false;
+            appContent.hidden = true;
+
+            loginForm.hidden = true;
+            passwordRecoveryForm.hidden = false;
+
+            recoveryMessage.textContent = "";
+        }
+    });
+
+    // Procesar nueva contraseña
+    passwordRecoveryForm.addEventListener("submit", async function(event) {
+
+        event.preventDefault();
+
+        const newPassword =
+            document.getElementById("newPassword").value;
+
+        const confirmPassword =
+            document.getElementById("confirmNewPassword").value;
+
+        if (newPassword.length < 8) {
+            recoveryMessage.textContent =
+                "La contraseña debe tener al menos 8 caracteres.";
+            return;
+        }
+
+        if (newPassword !== confirmPassword) {
+            recoveryMessage.textContent =
+                "Las contraseñas no coinciden.";
+            return;
+        }
+
+        saveNewPasswordButton.disabled = true;
+        saveNewPasswordButton.textContent = "Actualizando...";
+
+        recoveryMessage.textContent = "";
+
+        try {
+
             const { error } = await supabaseClient.auth.updateUser({
                 password: newPassword
             });
-    
+
             if (error) {
-                alert("No se pudo actualizar la contraseña: " + error.message);
-                continue;
+                throw error;
             }
-    
-            await supabaseClient.auth.signOut();
-    
+
+            // La contraseña ya fue actualizada
             passwordRecoveryInProgress = false;
-    
+
+            await supabaseClient.auth.signOut();
+
             window.history.replaceState(
                 {},
                 document.title,
                 window.location.pathname + window.location.search
             );
-    
-            loginForm.reset();
-    
+
+            passwordRecoveryForm.reset();
+            passwordRecoveryForm.hidden = true;
+            loginForm.hidden = false;
+
+            loginScreen.hidden = false;
+            appContent.hidden = true;
+
+            loginMessage.style.color = "#16834a";
             loginMessage.textContent =
                 "Contraseña actualizada. Inicia sesión con tu nueva contraseña.";
-    
-            alert("Contraseña actualizada correctamente.");
-    
+
+        } catch (error) {
+
+            console.error("Error en recuperación:", error);
+
+            recoveryMessage.style.color = "#b42318";
+            recoveryMessage.textContent =
+                "No se pudo completar la operación: " + error.message;
+
+        } finally {
+
+            saveNewPasswordButton.disabled = false;
+            saveNewPasswordButton.textContent =
+                "Actualizar contraseña";
+        }
+    });
+
+    // Cancelar recuperación
+    document.getElementById("cancelPasswordRecovery")
+    .addEventListener("click", async function() {
+
+        const { error } = await supabaseClient.auth.signOut();
+
+        if (error) {
+            recoveryMessage.textContent =
+                "No se pudo cancelar: " + error.message;
             return;
         }
-    }
 
+        passwordRecoveryInProgress = false;
+
+        window.history.replaceState(
+            {},
+            document.title,
+            window.location.pathname + window.location.search
+        );
+
+        passwordRecoveryForm.reset();
+        passwordRecoveryForm.hidden = true;
+        loginForm.hidden = false;
+
+        loginMessage.textContent =
+            "Recuperación cancelada. Puedes iniciar sesión nuevamente.";
+    });
     
     const loginButton = document.getElementById("loginButton");
     
@@ -1149,20 +1267,19 @@
             const { data, error } = await supabaseClient.auth.getSession();
     
             if (error) throw error;
-    
-            if (data.session) {
-                if (data.session) {
-
-                    if (passwordRecoveryInProgress) {
-                        loginScreen.hidden = false;
-                        appContent.hidden = true;
-                        return;
-                    }
-                
-                    await validateUserAccess(data.session.user);
-                }
+            
+            if (passwordRecoveryInProgress) {
+                loginScreen.hidden = false;
+                appContent.hidden = true;
+                loginForm.hidden = true;
+                passwordRecoveryForm.hidden = false;
+                return;
             }
-    
+
+            if (data.session) {
+                await validateUserAccess(data.session.user);
+            }
+
         } catch (error) {
             console.error("Error verificando sesión:", error);
             loginScreen.hidden = false;
