@@ -949,6 +949,7 @@
       <div id="modalBody"></div>
   
       <div class="modal-actions">
+        <button type="button" class="btn success" id="createReturnFromDelivery" hidden disabled>Devolución</button>
         <button class="btn primary" id="printEvent">Imprimir</button>
         <button class="btn edit" id="editEvent">Editar</button>
         <button class="btn danger" id="deleteEvent">Eliminar</button>
@@ -3643,6 +3644,80 @@
     document.getElementById("printEvent").addEventListener("click",()=>{
       window.print();
     });
+
+    document.getElementById("createReturnFromDelivery")
+    .addEventListener("click", () => {
+    
+        if (!currentCalendarRecord ||
+            currentCalendarRecord.kind !== "delivery") return;
+    
+        const delivery = state.deliveries.find(
+            d => d.id === currentCalendarRecord.id
+        );
+    
+        if (!delivery ||
+            !delivery.deliveryConfirmed ||
+            !hasPendingMaterials(delivery)) return;
+    
+        openReturnFromDelivery(delivery);
+    });
+    
+    
+    function openReturnFromDelivery(delivery) {
+    
+        const form = document.getElementById("returnForm");
+    
+        editingRecord = null;
+    
+        modal.classList.remove("show");
+        currentCalendarRecord = null;
+    
+        form.reset();
+        resetFormDefaults(form, "returnLines");
+    
+        // Seleccionar automáticamente al estudiante
+        document.getElementById("deliveryStudent").value =
+            delivery.student;
+    
+        // Mostrar y seleccionar la entrega correspondiente
+        populateDeliveryOptions(delivery.student, delivery.id);
+    
+        const deliverySelect = document.getElementById("deliveryLink");
+        deliverySelect.value = delivery.id;
+    
+        // Cargar automáticamente los materiales pendientes
+        deliverySelect.dispatchEvent(new Event("change"));
+    
+        // Fecha y hora locales actuales
+        const now = new Date();
+        const pad = n => String(n).padStart(2, "0");
+    
+        form.elements["date"].value =
+            `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+    
+        form.elements["time"].value =
+            `${pad(now.getHours())}:${pad(now.getMinutes())}`;
+    
+        updateReturnTimeLimit(delivery);
+    
+        // Mostrar la vista Registro
+        document.querySelectorAll(".nav button").forEach(btn => {
+            btn.classList.toggle("active", btn.dataset.view === "registro");
+        });
+    
+        document.querySelectorAll(".view").forEach(view => {
+            view.classList.toggle("active", view.id === "view-registro");
+        });
+    
+        selectMovementForm("return");
+    
+        document.getElementById("studentOptions").classList.remove("show");
+    
+        form.scrollIntoView({
+            behavior: "smooth",
+            block: "start"
+        });
+    }
     
     document.getElementById("editEvent").addEventListener("click",()=>{
       startEditingCalendarRecord();
@@ -3663,6 +3738,15 @@
         kind:p.kind,
         id:p.id
       };
+
+      const returnButton = document.getElementById("createReturnFromDelivery");
+      
+      returnButton.hidden = p.kind !== "delivery";
+      
+      returnButton.disabled =
+          p.kind !== "delivery" ||
+          !p.deliveryConfirmed ||
+          !hasPendingMaterials(p);
     
       const lines=(p.items||[])
         .filter(x => Number(x.quantity) > 0)
