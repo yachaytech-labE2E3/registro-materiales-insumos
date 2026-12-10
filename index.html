@@ -226,8 +226,43 @@
     .hint{font-size:11px;color:var(--muted);line-height:1.5;margin:9px 0 0}
     .section-card{padding:20px;margin-top:20px}
     .section-title{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:16px}
-    .legend{display:flex;gap:12px;flex-wrap:wrap;font-size:11px;color:#475569}
-    .dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px}
+    .legend{
+        display:flex;
+        gap:8px;
+        flex-wrap:wrap;
+        font-size:11px;
+        color:#475569;
+    }
+    
+    .dot{
+        display:inline-block;
+        width:9px;
+        height:9px;
+        border-radius:50%;
+    }
+    
+    .legend-filter{
+        display:inline-flex;
+        align-items:center;
+        gap:5px;
+        padding:6px 9px;
+        border:1px solid transparent;
+        border-radius:7px;
+        background:transparent;
+        color:#475569;
+        font:inherit;
+        cursor:pointer;
+    }
+    
+    .legend-filter:hover{
+        background:#f1f5f9;
+    }
+    
+    .legend-filter.active{
+        background:#eaf2fb;
+        border-color:#94a3b8;
+        font-weight:750;
+    }
     #calendar{font-size:13px}
     .calendar-scroll{width:100%;max-width:100%;overflow:hidden;-webkit-overflow-scrolling:touch;}
     .calendar-scroll #calendar{width:100%;min-width:0;}
@@ -876,9 +911,40 @@
         <div class="section-title">
           <h2>Calendario de actividades</h2>
           <div class="legend">
-            <span><i class="dot" style="background:#f4c542"></i>Entrega pendiente</span>
-            <span><i class="dot" style="background:#2563eb"></i>Entrega confirmada</span>
-            <span><i class="dot" style="background:#16834a"></i>Devolución</span>
+              <button type="button" class="legend-filter active"
+                  data-calendar-filter="all" aria-pressed="true">
+                  Mostrar todos
+              </button>
+          
+              <button type="button" class="legend-filter"
+                  data-calendar-filter="pending" aria-pressed="false">
+                  <i class="dot" style="background:#f4c542"></i>
+                  Entrega pendiente
+              </button>
+          
+              <button type="button" class="legend-filter"
+                  data-calendar-filter="confirmed" aria-pressed="false">
+                  <i class="dot" style="background:#2563eb"></i>
+                  Confirmada sin devolución
+              </button>
+          
+              <button type="button" class="legend-filter"
+                  data-calendar-filter="partial" aria-pressed="false">
+                  <i class="dot" style="background:#c62828"></i>
+                  Devolución parcial
+              </button>
+          
+              <button type="button" class="legend-filter"
+                  data-calendar-filter="returned" aria-pressed="false">
+                  <i class="dot" style="background:#16834a"></i>
+                  Devolución completa
+              </button>
+          
+              <button type="button" class="legend-filter"
+                  data-calendar-filter="return" aria-pressed="false">
+                  <i class="dot" style="background:#9B8AAE"></i>
+                  Nota de devolución
+              </button>
           </div>
         </div>
         <div class="calendar-scroll"><div id="calendar"></div></div>
@@ -1629,6 +1695,7 @@
     let technicians = [];
     const materials = ["Tubos de ensayo","Vasos de precipitación","Puntas para micropipeta","Guantes","Papel filtro","Probeta","Matraz Erlenmeyer","Reactivo de laboratorio"];
     const state = { deliveries: [], returns: [], calendar: null };
+    let activeCalendarFilter = "all";
 
     let editingRecord = null;
     let currentCalendarRecord = null;
