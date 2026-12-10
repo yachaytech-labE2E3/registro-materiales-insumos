@@ -2245,7 +2245,7 @@
     
         state.calendar.removeAllEvents();
     
-        // Mostrar las entregas con su estado de devolución
+        // Clasificar y mostrar las entregas
         state.deliveries.forEach(d => {
     
             const relatedReturns = state.returns.filter(
@@ -2263,62 +2263,106 @@
             const hasReturnRecord = relatedReturns.length > 0;
     
             let eventColor;
+            let category;
     
             if(!d.deliveryConfirmed){
-                // Amarillo: entrega pendiente
                 eventColor = "#f4c542";
+                category = "pending";
     
             }else if(!hasReturnRecord){
-                // Azul: confirmada sin devoluciones
                 eventColor = "#2563eb";
+                category = "confirmed";
     
             }else if(returnableItems.length > 0 && !hasPending){
-                // Verde: todos los materiales retornables devueltos
                 eventColor = "#16834a";
+                category = "returned";
     
             }else{
-                // Rojo: existe devolución, pero quedan materiales pendientes
                 eventColor = "#c62828";
+                category = "partial";
             }
     
-            state.calendar.addEvent({
-                title:`Entrega · ${d.student}`,
-                start:eventDate(d),
-                backgroundColor:eventColor,
-                borderColor:eventColor,
-                textColor:"#ffffff",
-                extendedProps:{
-                    details:{...d,kind:"delivery"}
-                }
-            });
+            // Aplicar filtro seleccionado
+            if(
+                activeCalendarFilter === "all" ||
+                activeCalendarFilter === category
+            ){
+                state.calendar.addEvent({
+                    title:`Entrega · ${d.student}`,
+                    start:eventDate(d),
+                    backgroundColor:eventColor,
+                    borderColor:eventColor,
+                    textColor:"#ffffff",
+                    extendedProps:{
+                        calendarCategory:category,
+                        details:{...d,kind:"delivery"}
+                    }
+                });
+            }
         });
     
-        // Mostrar únicamente devoluciones que tengan unidades positivas
+        // Mostrar devoluciones que tengan unidades positivas
         state.returns
-            .filter(r => r.items.some(item => Number(item.quantity) > 0))
+            .filter(r => r.items.some(
+                item => Number(item.quantity) > 0
+            ))
             .forEach(r => {
     
                 const delivery = state.deliveries.find(
                     d => d.id === r.deliveryId
                 );
     
-                state.calendar.addEvent({
-                    title:`Devolución · ${r.student}`,
-                    start:eventDate(r),
-                    backgroundColor:"#9B8AAE",
-                    borderColor:"#9B8AAE",
-                    textColor:"#ffffff",
-                    extendedProps:{
-                        details:{
-                            ...r,
-                            kind:"return",
-                            deliveryDate:delivery?.date || "",
-                            deliveryTime:delivery?.time || ""
+                const category = "return";
+    
+                if(
+                    activeCalendarFilter === "all" ||
+                    activeCalendarFilter === category
+                ){
+                    state.calendar.addEvent({
+                        title:`Devolución · ${r.student}`,
+                        start:eventDate(r),
+                        backgroundColor:"#9B8AAE",
+                        borderColor:"#9B8AAE",
+                        textColor:"#ffffff",
+                        extendedProps:{
+                            calendarCategory:category,
+                            details:{
+                                ...r,
+                                kind:"return",
+                                deliveryDate:delivery?.date || "",
+                                deliveryTime:delivery?.time || ""
+                            }
                         }
-                    }
-                });
+                    });
+                }
             });
     }
+
+    
+    // ======================================
+    // FILTROS INTERACTIVOS DEL CALENDARIO
+    // ======================================
+    
+    document.querySelector(".legend").addEventListener("click", e => {
+    
+        const button = e.target.closest("[data-calendar-filter]");
+    
+        if(!button) return;
+    
+        activeCalendarFilter = button.dataset.calendarFilter;
+    
+        // Actualizar apariencia y accesibilidad de los botones
+        document.querySelectorAll(".legend-filter").forEach(btn => {
+            const isActive = btn === button;
+    
+            btn.classList.toggle("active", isActive);
+            btn.setAttribute("aria-pressed", String(isActive));
+        });
+    
+        // Volver a dibujar el calendario con el filtro seleccionado
+        renderCalendarEvents();
+    });
+
 
     function refreshDeliveryOptions(){
       const studentInput=document.getElementById("deliveryStudent");
