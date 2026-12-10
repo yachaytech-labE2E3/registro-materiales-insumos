@@ -2848,14 +2848,13 @@
             };
         });
 
-        // Al editar, enviar también las líneas con cantidad cero.
-        // Al registrar una devolución nueva, enviar solo cantidades positivas.
-        const items = oldReturn
-            ? allItems
-            : allItems.filter(item => item.quantity > 0);
-    
+        // Enviar todas las líneas reales de la entrega,
+        // incluso cuando la cantidad devuelta sea cero.
+        // Excluir únicamente las filas vacías del formulario.
+        const items = allItems.filter(item => item.deliveryItemId);
+        
         if (!items.length) {
-            alert("Ingrese una cantidad mayor que cero para al menos un material.");
+            alert("No hay materiales válidos para registrar la devolución.");
             return;
         }
             
