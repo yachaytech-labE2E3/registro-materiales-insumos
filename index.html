@@ -3659,6 +3659,7 @@
       };
     
       const lines=(p.items||[])
+        .filter(x => Number(x.quantity) > 0)
         .map(x=>`<li>${x.quantity} ${escapeHtml(x.unit)} · ${escapeHtml(x.material)}</li>`)
         .join("");
     
