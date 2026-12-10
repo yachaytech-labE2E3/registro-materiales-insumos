@@ -2946,11 +2946,17 @@
     
             submitButton.textContent = "Publicar devolución";
     
-            alert(
-                isEditing
-                    ? "Devolución actualizada correctamente en Supabase."
-                    : "Devolución registrada correctamente en Supabase."
-            );
+            if (isEditing && result?.automatically_deleted) {
+                alert(
+                    "La devolución se anuló automáticamente porque todos los materiales quedaron con cantidad cero."
+                );
+            } else {
+                alert(
+                    isEditing
+                        ? "Devolución actualizada correctamente en Supabase."
+                        : "Devolución registrada correctamente en Supabase."
+                );
+            }
     
         } catch (error) {
     
