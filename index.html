@@ -3873,10 +3873,9 @@
     
     // Abrir un formulario nuevo desde el calendario
     function openNewCalendarEntry(kind,date,time){
-    
+
       hideCalendarContextMenu();
     
-      // Salir del modo edición, si estaba activo
       editingRecord=null;
       currentCalendarRecord=null;
     
@@ -3888,19 +3887,31 @@
     
       const linesId=isDelivery ? "deliveryLines" : "returnLines";
     
-      // Limpiar el formulario
       form.reset();
       resetFormDefaults(form,linesId);
     
-      // Colocar la fecha y hora seleccionadas
       form.elements["date"].value=date;
       form.elements["time"].value=time;
     
-      // Restaurar el texto del botón
+      if(isDelivery){
+        form.elements["end_date"].value=date;
+    
+        // Mantener las 16:00 como hora final predeterminada,
+        // pero garantizar que sea posterior al inicio.
+        const [hours,minutes]=time.split(":").map(Number);
+        const startMinutes=hours*60+minutes;
+        const endMinutes=Math.max(16*60,startMinutes+60);
+    
+        const finalHours=Math.floor(endMinutes/60);
+        const finalMinutes=endMinutes%60;
+    
+        form.elements["end_time"].value=
+          `${String(finalHours).padStart(2,"0")}:${String(finalMinutes).padStart(2,"0")}`;
+      }
+    
       form.querySelector('button[type="submit"]').textContent=
         isDelivery ? "Publicar entrega" : "Publicar devolución";
     
-      // Cambiar a la vista Registro
       document.querySelectorAll(".nav button").forEach(btn=>{
         btn.classList.toggle("active",btn.dataset.view==="registro");
       });
@@ -3911,14 +3922,11 @@
           view.id==="view-registro"
         );
       });
-
-      // Activar el formulario correspondiente
+    
       selectMovementForm(kind);
     
-      // Ocultar las opciones de estudiantes anteriores
       document.getElementById("studentOptions").classList.remove("show");
     
-      // Ir directamente al formulario seleccionado
       form.scrollIntoView({
         behavior:"smooth",
         block:"start"
@@ -4253,6 +4261,9 @@
               school: delivery.school,
               scheduled_date: delivery.date,
               scheduled_time: delivery.time,
+              scheduled_end_date: delivery.end_date,
+              scheduled_end_time: delivery.end_time,
+              work_location_ids: delivery.workLocationIds || [],
               notes: delivery.observation || ""
             },
         
