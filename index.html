@@ -4115,13 +4115,17 @@
     
       let dateDetails="";
       if(p.kind==="return"){
-
         const relatedDelivery = state.deliveries.find(
           d => d.id === p.deliveryId
         );
 
         dateDetails=`
           <strong>Fecha de entrega:</strong> ${formatDate(p.deliveryDate)} ${p.deliveryTime||""}<br>
+          <strong>Fecha de finalización:</strong> ${
+            relatedDelivery?.end_date
+              ? `${formatDate(relatedDelivery.end_date)} ${relatedDelivery.end_time||""}`
+              : "No especificada"
+          }<br>
           <strong>Fecha de devolución:</strong> ${formatDate(p.date)} ${p.time||""}<br>
           <strong>Lugares de trabajo:</strong> ${
             (relatedDelivery?.workLocationNames || [])
@@ -4129,7 +4133,6 @@
               .join(", ") || "No especificados"
           }<br>
         `;
-
       }else{
         dateDetails=`
           <strong>Fecha de inicio:</strong> ${formatDate(p.date)} ${p.time||""}<br>
