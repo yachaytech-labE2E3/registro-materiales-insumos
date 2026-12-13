@@ -3032,7 +3032,6 @@
         // Incorporar la entrega guardada al estado de la aplicación
         const technicianSelect=form.elements["technician"];
 
-        
         const d={
             ...data,
             technicianName:technicianSelect.options[
@@ -3040,13 +3039,18 @@
             ].textContent.trim(),
             id:result.delivery_id,
             items,
+            workLocationIds: data.work_location_ids || [],
+            workLocationNames: [
+                ...form.querySelectorAll(
+                    'input[name="work_location_ids"]:checked'
+                )
+            ].map(input => input.parentElement.textContent.trim()),
             deliveredBy:"",
             deliveryConfirmed:false,
             status:"pendiente",
             kind:"delivery"
         };
 
-    
         state.deliveries.push(d);
 
         refreshDeliveryQuantityLimits();
