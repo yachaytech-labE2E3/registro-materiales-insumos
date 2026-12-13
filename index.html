@@ -2330,6 +2330,18 @@
     
         return `${data.date}T${time.length === 5 ? time + ":00" : time}`;
     }
+    
+    function eventEndDate(data) {
+        if (!data.end_date || !data.end_time) {
+            return undefined;
+        }
+    
+        return eventDate({
+            date: data.end_date,
+            time: data.end_time
+        });
+    }
+    
     function formatDate(dateString){
       if(!dateString || dateString==="—") return dateString || "";
     
@@ -2388,6 +2400,7 @@
                 state.calendar.addEvent({
                     title:`Entrega · ${d.student}`,
                     start:eventDate(d),
+                    end:eventEndDate(d),
                     backgroundColor:eventColor,
                     borderColor:eventColor,
                     textColor:
@@ -3268,9 +3281,24 @@
 
 
     function resetFormDefaults(form,linesId){
-      form.querySelectorAll('input[type="date"]').forEach(el=>el.value=dateValue);
-      form.querySelectorAll('input[type="time"]').forEach(el=>el.value="08:00");
-      const box=document.getElementById(linesId);box.innerHTML="";materialRow(linesId);
+      // Establecer la fecha actual en los campos de fecha
+      form.querySelectorAll('input[type="date"]').forEach(el=>{
+        el.value=dateValue;
+      });
+
+      // Establecer las horas predeterminadas
+      form.querySelectorAll('input[type="time"]').forEach(el=>{
+        el.value="08:00";
+      });
+
+      // La hora de finalización de las entregas será 16:00
+      if(linesId==="deliveryLines"){
+        form.elements["end_time"].value="16:00";
+      }
+
+      const box=document.getElementById(linesId);
+      box.innerHTML="";
+      materialRow(linesId);
     }
     
     
@@ -3317,8 +3345,6 @@
     
         refreshMaterialOptions(containerId);
     }
-
-    
     
     function openDeliveryForEditing(d){
         const form = document.getElementById("deliveryForm");
@@ -4050,12 +4076,22 @@
         .join("");
     
       let dateDetails="";
-    
       if(p.kind==="return"){
+
+        const relatedDelivery = state.deliveries.find(
+          d => d.id === p.deliveryId
+        );
+
         dateDetails=`
           <strong>Fecha de entrega:</strong> ${formatDate(p.deliveryDate)} ${p.deliveryTime||""}<br>
           <strong>Fecha de devolución:</strong> ${formatDate(p.date)} ${p.time||""}<br>
+          <strong>Lugares de trabajo:</strong> ${
+            (relatedDelivery?.workLocationNames || [])
+              .map(escapeHtml)
+              .join(", ") || "No especificados"
+          }<br>
         `;
+
       }else{
         dateDetails=`
           <strong>Fecha de inicio:</strong> ${formatDate(p.date)} ${p.time||""}<br>
