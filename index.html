@@ -3888,7 +3888,7 @@
     
     // Abrir un formulario nuevo desde el calendario
     function openNewCalendarEntry(kind,date,time){
-
+    
       hideCalendarContextMenu();
     
       editingRecord=null;
@@ -3909,19 +3909,30 @@
       form.elements["time"].value=time;
     
       if(isDelivery){
-        form.elements["end_date"].value=date;
     
-        // Mantener las 16:00 como hora final predeterminada,
-        // pero garantizar que sea posterior al inicio.
         const [hours,minutes]=time.split(":").map(Number);
         const startMinutes=hours*60+minutes;
-        const endMinutes=Math.max(16*60,startMinutes+60);
     
-        const finalHours=Math.floor(endMinutes/60);
-        const finalMinutes=endMinutes%60;
+        // Mantener las 16:00 como hora habitual de finalización.
+        // Si el inicio es posterior, añadir una hora.
+        const durationMinutes=Math.max(
+          60,
+          16*60-startMinutes
+        );
+    
+        const endDateTime=new Date(`${date}T${time}:00`);
+    
+        endDateTime.setMinutes(
+          endDateTime.getMinutes()+durationMinutes
+        );
+    
+        const pad=n=>String(n).padStart(2,"0");
+    
+        form.elements["end_date"].value=
+          `${endDateTime.getFullYear()}-${pad(endDateTime.getMonth()+1)}-${pad(endDateTime.getDate())}`;
     
         form.elements["end_time"].value=
-          `${String(finalHours).padStart(2,"0")}:${String(finalMinutes).padStart(2,"0")}`;
+          `${pad(endDateTime.getHours())}:${pad(endDateTime.getMinutes())}`;
       }
     
       form.querySelector('button[type="submit"]').textContent=
