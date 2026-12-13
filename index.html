@@ -1790,8 +1790,23 @@
     let currentCalendarRecord = null;
     const today = new Date();
     const dateValue = `${today.getFullYear()}-${String(today.getMonth()+1).padStart(2,"0")}-${String(today.getDate()).padStart(2,"0")}`;
-    document.querySelectorAll('input[type="date"]').forEach(el=>el.value=dateValue);
-    document.querySelectorAll('input[type="time"]').forEach(el=>el.value="08:00");
+
+    document.querySelectorAll('input[type="date"]').forEach(el=>{
+      el.value=dateValue;
+    });
+
+    document.querySelectorAll('input[type="time"]').forEach(el=>{
+      el.value="08:00";
+    });
+
+    // Establecer las 16:00 como hora final inicial
+    const deliveryEndTime = document.querySelector(
+      '#deliveryForm input[name="end_time"]'
+    );
+
+    if(deliveryEndTime){
+      deliveryEndTime.value="16:00";
+    }
 
     
     function populateMaterialSelect(select, selectedId = "") {
