@@ -2154,9 +2154,88 @@
             });
         });
     }
+
+    // Disponibilidad proyectada consultada en Supabase.
+    const projectedAvailabilityCache = new Map();
+    const projectedAvailabilityRequests = new Map();
     
+    function getReservationTimestamps(form) {
+        const date = form.elements["date"].value;
+        const time = form.elements["time"].value;
+        const endDate = form.elements["end_date"].value;
+        const endTime = form.elements["end_time"].value;
     
-    function showMaterialOptions(row, query = "") {
+        if (!date || !time || !endDate || !endTime) {
+            return null;
+        }
+    
+        const start = `${date} ${time.length === 5 ? time + ":00" : time}`;
+        const end = `${endDate} ${endTime.length === 5 ? endTime + ":00" : endTime}`;
+    
+        if (end <= start) return null;
+    
+        return { start, end };
+    }
+    
+    async function getProjectedAvailabilityMap(form, force = false) {
+        const interval = getReservationTimestamps(form);
+    
+        if (!interval) {
+            return new Map();
+        }
+    
+        const excludeId = editingRecord?.kind === "delivery"
+            ? editingRecord.id
+            : null;
+    
+        const key = [
+            interval.start,
+            interval.end,
+            excludeId || ""
+        ].join("|");
+    
+        if (!force && projectedAvailabilityCache.has(key)) {
+            return projectedAvailabilityCache.get(key);
+        }
+    
+        if (!force && projectedAvailabilityRequests.has(key)) {
+            return projectedAvailabilityRequests.get(key);
+        }
+    
+        const request = (async () => {
+            const { data, error } = await supabaseClient.rpc(
+                "get_projected_material_availability",
+                {
+                    p_start: interval.start,
+                    p_end: interval.end,
+                    p_exclude_delivery_id: excludeId
+                }
+            );
+    
+            if (error) throw error;
+    
+            const availability = new Map(
+                (data || []).map(item => [
+                    item.material_id,
+                    Number(item.available_quantity) || 0
+                ])
+            );
+    
+            projectedAvailabilityCache.set(key, availability);
+    
+            return availability;
+        })();
+    
+        projectedAvailabilityRequests.set(key, request);
+    
+        try {
+            return await request;
+        } finally {
+            projectedAvailabilityRequests.delete(key);
+        }
+    }
+    
+    async function showMaterialOptions(row, query = "") {
         const select = row.querySelector(
             'select[aria-label="Material o insumo"]'
         );
@@ -2176,61 +2255,61 @@
         const isDeliveryForm = row.parentElement.id === "deliveryLines";
     
         let existingDelivery = null;
-    
-        if (isDeliveryForm && editingRecord?.kind === "delivery") {
-            existingDelivery = state.deliveries.find(
-                delivery => delivery.id === editingRecord.id
-            );
-        }
-    
-        let reservation = null;
+        let projectedAvailability = new Map();
     
         if (isDeliveryForm) {
             const form = row.closest("form");
     
-            reservation = {
-                date: form.elements["date"].value,
-                time: form.elements["time"].value,
-                end_date: form.elements["end_date"].value,
-                end_time: form.elements["end_time"].value
-            };
+            try {
+                projectedAvailability =
+                    await getProjectedAvailabilityMap(form);
+            } catch (error) {
+                console.error("Error consultando disponibilidad:", error);
+                optionsBox.innerHTML =
+                    '<div class="material-no-results">No se pudo consultar la disponibilidad. Intente nuevamente.</div>';
+                optionsBox.classList.add("show");
+                return;
+            }
+    
+            if (editingRecord?.kind === "delivery") {
+                existingDelivery = state.deliveries.find(
+                    delivery => delivery.id === editingRecord.id
+                );
+            }
         }
+    
+        const reservation = isDeliveryForm
+            ? {
+                date: row.closest("form").elements["date"].value,
+                time: row.closest("form").elements["time"].value,
+                end_date: row.closest("form").elements["end_date"].value,
+                end_time: row.closest("form").elements["end_time"].value
+            }
+            : null;
     
         let results = materialsCatalog
             .filter(material => {
-                if (usedByOthers.includes(material.id)) {
-                    return false;
-                }
+                if (usedByOthers.includes(material.id)) return false;
     
                 if (isReturnForm && material.item_type === "Consumible") {
                     return false;
                 }
     
-                // En devoluciones se mantienen los materiales disponibles
-                // para consultar y registrar devoluciones históricas.
-                if (!isDeliveryForm) {
-                    return true;
-                }
+                if (!isDeliveryForm) return true;
     
-                // Al editar, conservar los materiales que ya pertenecen
-                // a esa entrega, aunque su stock actual sea cero.
                 const alreadyInDelivery = existingDelivery?.items?.some(
                     item => item.materialId === material.id
                 );
     
-                if (alreadyInDelivery) {
-                    return true;
+                if (alreadyInDelivery) return true;
+    
+                // Los consumibles conservan su cálculo actual.
+                if (material.item_type === "Consumible") {
+                    return getAvailableStock(material.id, reservation) > 0;
                 }
     
-                // En entregas nuevas, mostrar únicamente materiales
-                // con disponibilidad positiva para el horario seleccionado.
-                return getAvailableStock(
-                    material.id,
-                    reservation,
-                    editingRecord?.kind === "delivery"
-                        ? editingRecord.id
-                        : null
-                ) > 0;
+                // Equipos y reutilizables usan la proyección de Supabase.
+                return (projectedAvailability.get(material.id) || 0) > 0;
             })
             .map(material => ({
                 material,
@@ -2249,7 +2328,7 @@
     
         if (!results.length) {
             optionsBox.innerHTML =
-                '<div class="material-no-results">No hay materiales con stock disponible.</div>';
+                '<div class="material-no-results">No hay materiales disponibles para el horario seleccionado.</div>';
         } else {
             results.slice(0, 15).forEach(({ material }) => {
                 const option = document.createElement("button");
@@ -2275,7 +2354,6 @@
     
                     select.dispatchEvent(new Event("change"));
                     optionsBox.classList.remove("show");
-    
                     refreshMaterialOptions(row.parentElement.id);
                 });
     
@@ -2521,7 +2599,7 @@
         return Math.max(0, stock - reserved);
     }
 
-    function updateDeliveryQuantityLimit(row) {
+    async function updateDeliveryQuantityLimit(row) {
         const materialSelect = row.querySelector(
             'select[aria-label="Material o insumo"]'
         );
@@ -2540,29 +2618,44 @@
             return;
         }
     
+        const material = materialsCatalog.find(
+            m => m.id === materialId
+        );
+    
         const isEditingDelivery =
             editingRecord?.kind === "delivery";
     
-        const excludeDeliveryId = isEditingDelivery
-            ? editingRecord.id
-            : null;
+        let available = 0;
     
-        // Stock actual menos las reservas de otras entregas pendientes.
-        const reservation = {
-            date: row.closest("form").elements["date"].value,
-            time: row.closest("form").elements["time"].value,
-            end_date: row.closest("form").elements["end_date"].value,
-            end_time: row.closest("form").elements["end_time"].value
-        };
-        
-        let available = getAvailableStock(
-            materialId,
-            reservation,
-            excludeDeliveryId
-        );
+        try {
+            if (material?.item_type === "Consumible") {
+                const reservation = {
+                    date: row.closest("form").elements["date"].value,
+                    time: row.closest("form").elements["time"].value,
+                    end_date: row.closest("form").elements["end_date"].value,
+                    end_time: row.closest("form").elements["end_time"].value
+                };
     
-        // Si editamos una entrega confirmada, recuperar solamente
-        // las unidades de esa entrega que aún no han sido devueltas.
+                available = getAvailableStock(materialId, reservation);
+            } else {
+                const projectedAvailability =
+                    await getProjectedAvailabilityMap(row.closest("form"));
+    
+                available = projectedAvailability.get(materialId) || 0;
+            }
+        } catch (error) {
+            console.error("Error calculando límite proyectado:", error);
+            quantityInput.max = 0;
+            quantityInput.placeholder = "No disponible";
+            quantityInput.title = "No se pudo consultar la disponibilidad.";
+            quantityInput.setCustomValidity(
+                "No se pudo comprobar la disponibilidad del material."
+            );
+            return;
+        }
+    
+        // Al editar una entrega confirmada, se conserva el
+        // comportamiento anterior de recuperar unidades pendientes.
         if (isEditingDelivery) {
             const existing = state.deliveries.find(
                 d => d.id === editingRecord.id
@@ -2573,21 +2666,21 @@
                     .filter(item => item.materialId === materialId)
                     .reduce((total, item) => {
                         if (isConsumable(item)) {
-                            // El stock del consumible ya se descontó.
-                            // Al editar, recuperar el límite original de esa línea.
                             return total + Number(item.quantity || 0);
                         }
-            
+    
                         if (existing.status === "confirmada") {
                             return total + getPendingQuantity(existing, item);
                         }
-            
+    
                         return total;
                     }, 0);
-            
+    
                 available += recoverableQuantity;
             }
         }
+    
+        available = Math.max(0, available);
     
         quantityInput.max = available;
     
@@ -2606,24 +2699,46 @@
         }
     }
 
-    function refreshDeliveryQuantityLimits() {
-        document.querySelectorAll(
-            "#deliveryLines .material-row"
-        ).forEach(row => {
-            updateDeliveryQuantityLimit(row);
-        });
+    async function refreshDeliveryQuantityLimits() {
+        const form = document.getElementById("deliveryForm");
+    
+        try {
+            // Forzar una consulta nueva al cambiar el intervalo.
+            await getProjectedAvailabilityMap(form, true);
+    
+            const rows = [
+                ...document.querySelectorAll(
+                    "#deliveryLines .material-row"
+                )
+            ];
+    
+            for (const row of rows) {
+                await updateDeliveryQuantityLimit(row);
+    
+                const optionsBox = row.querySelector(".material-options");
+    
+                // Si el buscador está abierto, actualizar sus resultados.
+                if (optionsBox.classList.contains("show")) {
+                    const searchInput = row.querySelector(
+                        ".material-search-input"
+                    );
+    
+                    await showMaterialOptions(row, searchInput.value);
+                }
+            }
+        } catch (error) {
+            console.error("Error actualizando disponibilidad proyectada:", error);
+        }
     }
-
-    // Recalcular disponibilidad cuando cambie el intervalo reservado.
+    
+    // Recalcular cuando cambie cualquier componente del intervalo.
     const deliveryStockForm = document.getElementById("deliveryForm");
     
     ["date", "time", "end_date", "end_time"].forEach(name => {
-    
         const field = deliveryStockForm.elements[name];
     
         field.addEventListener("input", refreshDeliveryQuantityLimits);
         field.addEventListener("change", refreshDeliveryQuantityLimits);
-    
     });
     
     function hasPendingMaterials(delivery) {
@@ -3221,16 +3336,35 @@
         return;
       }
     
-      if(!items.length||items.some(x=>
-        !Number.isInteger(x.quantity) ||
-        x.quantity<1 ||
-        !x.unit ||
-        !x.material
-      )){
-        alert("Ingrese cantidades enteras mayores que cero y complete todas las líneas de materiales.");
-        return;
+      // Consultar nuevamente la disponibilidad antes de guardar.
+      let projectedAvailabilityForSubmit;
+      
+      try {
+          projectedAvailabilityForSubmit =
+              await getProjectedAvailabilityMap(form, true);
+      } catch (error) {
+          console.error("Error validando disponibilidad:", error);
+          alert(
+              "No se pudo comprobar la disponibilidad proyectada. " +
+              "No se guardó la reserva. Intente nuevamente."
+          );
+          return;
       }
     
+      // Consultar nuevamente la disponibilidad antes de guardar.
+      let projectedAvailabilityForSubmit;
+      
+      try {
+          projectedAvailabilityForSubmit =
+              await getProjectedAvailabilityMap(form, true);
+      } catch (error) {
+          console.error("Error validando disponibilidad:", error);
+          alert(
+              "No se pudo comprobar la disponibilidad proyectada. " +
+              "No se guardó la reserva. Intente nuevamente."
+          );
+          return;
+      }
       
       // Si estamos editando una entrega existente
       if (editingRecord?.kind === "delivery") {
@@ -3276,22 +3410,22 @@
           
           
           for (const item of items) {
-              const available = getAvailableStock(
-                  item.materialId,
-                  data,
-                  excludeDeliveryId
+              const material = materialsCatalog.find(
+                  m => m.id === item.materialId
               );
-          
-              const previousItem = existing.items.find(
-                  oldItem => oldItem.materialId === item.materialId
+              
+              const available = material?.item_type === "Consumible"
+                  ? getAvailableStock(item.materialId, data, excludeDeliveryId)
+                  : (
+                      projectedAvailabilityForSubmit.get(item.materialId) || 0
+                  );
+              
+              const previousItem = existingDelivery.items.find(
+                  x => x.materialId === item.materialId
               );
           
               const previousQuantity = Number(
                   previousItem?.quantity || 0
-              );
-          
-              const material = materialsCatalog.find(
-                  m => m.id === item.materialId
               );
           
               let quantityToValidate = Number(item.quantity);
@@ -3424,12 +3558,20 @@
       }
 
       for (const item of items) {
-          const available = getAvailableStock(item.materialId, data);
+          const material = materialsCatalog.find(
+              m => m.id === item.materialId
+          );
+      
+          const available = material?.item_type === "Consumible"
+              ? getAvailableStock(item.materialId, data)
+              : (
+                  projectedAvailabilityForSubmit.get(item.materialId) || 0
+              );
       
           if (Number(item.quantity) > available) {
               alert(
-                  `Stock insuficiente para "${item.description || item.material}".\n` +
-                  `Disponible: ${available}.\n` +
+                  `Disponibilidad insuficiente para "${item.material}".\n` +
+                  `Disponible según proyección: ${available}.\n` +
                   `Solicitado: ${item.quantity}.`
               );
               return;
