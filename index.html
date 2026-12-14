@@ -2344,7 +2344,22 @@
         return Math.max(0, delivered - returned);
     }
     
-    function getAvailableStock(materialId, excludeDeliveryId = null) {
+    
+    function getStockTimestamp(date, time) {
+        if (!date || !time) return NaN;
+    
+        const normalizedTime = String(time).length === 5
+            ? `${time}:00`
+            : String(time);
+    
+        return Date.parse(`${date}T${normalizedTime}`);
+    }
+    
+    function getAvailableStock(
+        materialId,
+        reservation = {},
+        excludeDeliveryId = null
+    ) {
         const material = materialsCatalog.find(
             m => m.id === materialId
         );
@@ -2355,27 +2370,78 @@
     
         const stock = Number(material.current_stock) || 0;
     
-        // Los consumibles ya fueron descontados al agendarse.
-        // Los demás materiales todavía deben reservarse en la interfaz.
+        // Los consumibles ya se descuentan al agendarse.
         if (material.item_type === "Consumible") {
             return stock;
         }
     
+        const requestedStart = getStockTimestamp(
+            reservation.date,
+            reservation.time
+        );
+    
+        const requestedEnd = getStockTimestamp(
+            reservation.end_date,
+            reservation.end_time
+        );
+    
+        // Sin un intervalo válido no podemos calcular disponibilidad.
+        if (
+            !Number.isFinite(requestedStart) ||
+            !Number.isFinite(requestedEnd) ||
+            requestedEnd <= requestedStart
+        ) {
+            return 0;
+        }
+    
+        // Las reservas pendientes ocupan stock solamente
+        // cuando coinciden temporalmente con la nueva reserva.
         const reserved = state.deliveries
-            .filter(delivery =>
-                delivery.status === "pendiente" &&
-                delivery.id !== excludeDeliveryId
-            )
-            .flatMap(delivery => delivery.items)
+            .filter(delivery => {
+                if (
+                    delivery.status !== "pendiente" ||
+                    delivery.id === excludeDeliveryId
+                ) {
+                    return false;
+                }
+    
+                const existingStart = getStockTimestamp(
+                    delivery.date,
+                    delivery.time
+                );
+    
+                const existingEnd = getStockTimestamp(
+                    delivery.end_date,
+                    delivery.end_time
+                );
+    
+                if (
+                    !Number.isFinite(existingStart) ||
+                    !Number.isFinite(existingEnd) ||
+                    existingEnd <= existingStart
+                ) {
+                    return false;
+                }
+    
+                // Comprobar superposición de horarios.
+                return (
+                    requestedStart < existingEnd &&
+                    existingStart < requestedEnd
+                );
+            })
+            .flatMap(delivery => delivery.items || [])
             .filter(item => item.materialId === materialId)
-            .reduce((total, item) =>
-                total + (Number(item.quantity) || 0), 0
+            .reduce(
+                (total, item) =>
+                    total + (Number(item.quantity) || 0),
+                0
             );
     
+        // Las confirmadas ya están descontadas del stock físico
+        // en Supabase y permanecen ocupadas hasta su devolución.
         return Math.max(0, stock - reserved);
     }
 
-    
     function updateDeliveryQuantityLimit(row) {
         const materialSelect = row.querySelector(
             'select[aria-label="Material o insumo"]'
@@ -2403,8 +2469,16 @@
             : null;
     
         // Stock actual menos las reservas de otras entregas pendientes.
+        const reservation = {
+            date: row.closest("form").elements["date"].value,
+            time: row.closest("form").elements["time"].value,
+            end_date: row.closest("form").elements["end_date"].value,
+            end_time: row.closest("form").elements["end_time"].value
+        };
+        
         let available = getAvailableStock(
             materialId,
+            reservation,
             excludeDeliveryId
         );
     
@@ -2461,6 +2535,17 @@
         });
     }
 
+    // Recalcular disponibilidad cuando cambie el intervalo reservado.
+    const deliveryStockForm = document.getElementById("deliveryForm");
+    
+    ["date", "time", "end_date", "end_time"].forEach(name => {
+    
+        const field = deliveryStockForm.elements[name];
+    
+        field.addEventListener("input", refreshDeliveryQuantityLimits);
+        field.addEventListener("change", refreshDeliveryQuantityLimits);
+    
+    });
     
     function hasPendingMaterials(delivery) {
         return delivery.items.some(item =>
@@ -3110,6 +3195,7 @@
           for (const item of items) {
               const available = getAvailableStock(
                   item.materialId,
+                  data,
                   excludeDeliveryId
               );
           
@@ -3255,7 +3341,7 @@
       }
 
       for (const item of items) {
-          const available = getAvailableStock(item.materialId);
+          const available = getAvailableStock(item.materialId, data);
       
           if (Number(item.quantity) > available) {
               alert(
