@@ -1569,7 +1569,8 @@
         const [
             { data: deliveries, error: deliveriesError },
             { data: items, error: itemsError },
-            { data: technicians, error: techniciansError }
+            { data: technicians, error: techniciansError },
+            { data: currentMaterials, error: materialsError }
         ] = await Promise.all([
     
             supabaseClient
@@ -1584,7 +1585,12 @@
                 .is("removed_at", null),
     
             supabaseClient
-                .rpc("get_active_technicians")
+                .rpc("get_active_technicians"),
+
+            supabaseClient
+                .from("materials")
+                .select("id, description, unit")
+          
         ]);
     
         if (deliveriesError) {
@@ -1601,6 +1607,18 @@
             console.error("Error cargando nombres de técnicos:", techniciansError);
             throw techniciansError;
         }
+
+        if (materialsError) {
+            console.error("Error cargando datos actuales de materiales:", materialsError);
+            throw materialsError;
+        }
+
+        const currentMaterialsMap = new Map(
+            (currentMaterials || []).map(material => [
+                material.id,
+                material
+            ])
+        );
 
         // Consultar los laboratorios asociados a las entregas
         const { data: deliveryLocations, error: locationsError } =
@@ -1639,17 +1657,23 @@
         
             const deliveryItems = (items || [])
                 .filter(item => item.delivery_id === delivery.id)
-                .map(item => ({
-                    id: item.id,
-                    deliveryItemId: item.id,
-                    quantity: Number(item.quantity),
-                    unit: item.material_unit || "",
-                    material: item.material_description || "",
-                    materialId: item.material_id,
-                    brand: item.material_brand || "",
-                    model: item.material_model || "",
-                    code: item.material_code || ""
-                }));
+                .map(item => {
+                    const currentMaterial = currentMaterialsMap.get(
+                        item.material_id
+                    );
+
+                    return {
+                        id: item.id,
+                        deliveryItemId: item.id,
+                        quantity: Number(item.quantity),
+                        unit: currentMaterial?.unit ?? item.material_unit ?? "",
+                        material: currentMaterial?.description ?? item.material_description ?? "",
+                        materialId: item.material_id,
+                        brand: item.material_brand || "",
+                        model: item.material_model || "",
+                        code: item.material_code || ""
+                    };
+                });
         
             // Técnico que agendó la entrega
             const bookedTechnicianName =
