@@ -1826,9 +1826,22 @@
     // ======================================
     
     function getCapacityAnalysis(data, excludeDeliveryId = null){
+
+        // Normalizar las horas procedentes del formulario
+        // y de Supabase.
+        function toTimestamp(date, time){
     
-        const start = Date.parse(`${data.date}T${data.time}:00`);
-        const end = Date.parse(`${data.end_date}T${data.end_time}:00`);
+            if(!date || !time) return NaN;
+    
+            const normalizedTime = String(time).length === 5
+                ? `${time}:00`
+                : String(time);
+    
+            return Date.parse(`${date}T${normalizedTime}`);
+        }
+    
+        const start = toTimestamp(data.date, data.time);
+        const end = toTimestamp(data.end_date, data.end_time);
     
         if(
             !Number.isFinite(start) ||
@@ -1854,8 +1867,6 @@
                     return null;
                 }
     
-                // Obtener las reservas activas y completas
-                // que pertenecen al mismo laboratorio.
                 const overlappingReservations = state.deliveries
                     .filter(delivery =>
                         delivery.id !== excludeDeliveryId &&
@@ -1867,11 +1878,13 @@
                         delivery.end_time
                     )
                     .map(delivery => ({
-                        start: Date.parse(
-                            `${delivery.date}T${delivery.time}:00`
+                        start: toTimestamp(
+                            delivery.date,
+                            delivery.time
                         ),
-                        end: Date.parse(
-                            `${delivery.end_date}T${delivery.end_time}:00`
+                        end: toTimestamp(
+                            delivery.end_date,
+                            delivery.end_time
                         )
                     }))
                     .filter(reservation =>
@@ -1882,8 +1895,6 @@
                         reservation.end > start
                     );
     
-                // Evaluar el inicio de la reserva propuesta
-                // y cada nuevo inicio de una reserva coincidente.
                 const checkpoints = [
                     start,
                     ...overlappingReservations
