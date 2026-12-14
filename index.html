@@ -3350,21 +3350,6 @@
           );
           return;
       }
-    
-      // Consultar nuevamente la disponibilidad antes de guardar.
-      let projectedAvailabilityForSubmit;
-      
-      try {
-          projectedAvailabilityForSubmit =
-              await getProjectedAvailabilityMap(form, true);
-      } catch (error) {
-          console.error("Error validando disponibilidad:", error);
-          alert(
-              "No se pudo comprobar la disponibilidad proyectada. " +
-              "No se guardó la reserva. Intente nuevamente."
-          );
-          return;
-      }
       
       // Si estamos editando una entrega existente
       if (editingRecord?.kind === "delivery") {
@@ -3420,7 +3405,7 @@
                       projectedAvailabilityForSubmit.get(item.materialId) || 0
                   );
               
-              const previousItem = existingDelivery.items.find(
+              const previousItem = existing.items.find(
                   x => x.materialId === item.materialId
               );
           
