@@ -2719,15 +2719,19 @@
             if(!d.deliveryConfirmed){
                 eventColor = "#FDE68A";
                 category = "pending";
-    
+
+            }else if(returnableItems.length === 0){
+                eventColor = "#34D399";
+                category = "returned";
+
             }else if(!hasReturnRecord){
                 eventColor = "#93C5FD";
                 category = "confirmed";
-    
-            }else if(returnableItems.length > 0 && !hasPending){
+
+            }else if(!hasPending){
                 eventColor = "#34D399";
                 category = "returned";
-    
+
             }else{
                 eventColor = "#FCA5A5";
                 category = "partial";
