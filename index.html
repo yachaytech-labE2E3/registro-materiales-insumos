@@ -109,6 +109,27 @@
       accent-color:var(--blue);
       cursor:pointer;
     }
+
+    .capacity-notice{
+      margin-top:10px;
+      padding:11px 13px;
+      border-radius:8px;
+      font-size:12px;
+      line-height:1.6;
+      white-space:pre-line;
+    }
+    
+    .capacity-notice.ok{
+      background:#eef8f1;
+      border:1px solid #b7dfc5;
+      color:#17633a;
+    }
+    
+    .capacity-notice.warning{
+      background:#fff4e5;
+      border:1px solid #f0cf9a;
+      color:#8a4b08;
+    }
     
     @media(max-width:520px){
       .work-location-options{
@@ -910,16 +931,21 @@
             <div class="field"><label>Hora de finalización</label><input type="time" name="end_time" required></div>
             <div class="field full"><label>Lugares de trabajo</label>
               <div class="work-location-options">
+              
                 <label><input type="checkbox" name="work_location_ids" value="23a3e43a-2de4-43b3-aaca-c4eb34d38a20"> Laboratorio de AME</label>
-            
+                
                 <label><input type="checkbox" name="work_location_ids" value="f3bcd992-c7c4-47b7-bcd9-8ae821e13a0f"> Laboratorio de Electroquímica</label>
-            
+                
                 <label><input type="checkbox" name="work_location_ids" value="95fdf4c6-dd82-4ce0-8022-d696a95a2894"> Laboratorio La Conga</label>
-            
+                
                 <label><input type="checkbox" name="work_location_ids" value="682a9175-69f4-430c-96c8-bb24554e31f8"> Laboratorio de Nanofabricación</label>
-            
+                
                 <label><input type="checkbox" name="work_location_ids" value="b16c9ead-11c9-4931-adeb-a5d6f7f4a4b7"> Laboratorio de Nanotecnología</label>
+              
               </div>
+              
+              <div id="capacityNotice" class="capacity-notice" hidden aria-live="polite"></div>
+              
             </div>
           </div>
           <div class="subhead">Detalle de materiales</div>
@@ -1447,6 +1473,7 @@
 
     
     let materialsCatalog = [];
+    let workLocationsCatalog = [];
     
     async function loadMaterialsFromSupabase() {
     
@@ -1590,12 +1617,14 @@
         const { data: workLocations, error: workLocationsError } =
             await supabaseClient
                 .from("work_locations")
-                .select("id, name");
+                .select("id, name, max_concurrent_reservations");
         
         if (workLocationsError) {
-            console.error("Error cargando nombres de laboratorios:", workLocationsError);
+            console.error("Error cargando nombres y capacidades de laboratorios:", workLocationsError);
             throw workLocationsError;
         }
+        
+        workLocationsCatalog = workLocations || [];
     
         // Relacionar UUID del técnico con su nombre completo
         const technicianNames = new Map(
@@ -1791,6 +1820,207 @@
     const today = new Date();
     const dateValue = `${today.getFullYear()}-${String(today.getMonth()+1).padStart(2,"0")}-${String(today.getDate()).padStart(2,"0")}`;
 
+    // ======================================
+    // CONTROL INFORMATIVO DE CAPACIDAD
+    // DE LOS LABORATORIOS
+    // ======================================
+    
+    function getCapacityAnalysis(data, excludeDeliveryId = null){
+    
+        const start = Date.parse(`${data.date}T${data.time}:00`);
+        const end = Date.parse(`${data.end_date}T${data.end_time}:00`);
+    
+        if(
+            !Number.isFinite(start) ||
+            !Number.isFinite(end) ||
+            end <= start
+        ){
+            return [];
+        }
+    
+        const selectedIds = Array.isArray(data.work_location_ids)
+            ? data.work_location_ids
+            : [];
+    
+        return workLocationsCatalog
+            .filter(location => selectedIds.includes(location.id))
+            .map(location => {
+    
+                const capacity = Number(
+                    location.max_concurrent_reservations
+                );
+    
+                if(!Number.isFinite(capacity) || capacity <= 0){
+                    return null;
+                }
+    
+                // Obtener las reservas activas y completas
+                // que pertenecen al mismo laboratorio.
+                const overlappingReservations = state.deliveries
+                    .filter(delivery =>
+                        delivery.id !== excludeDeliveryId &&
+                        ["pendiente", "confirmada"].includes(delivery.status) &&
+                        (delivery.workLocationIds || []).includes(location.id) &&
+                        delivery.date &&
+                        delivery.time &&
+                        delivery.end_date &&
+                        delivery.end_time
+                    )
+                    .map(delivery => ({
+                        start: Date.parse(
+                            `${delivery.date}T${delivery.time}:00`
+                        ),
+                        end: Date.parse(
+                            `${delivery.end_date}T${delivery.end_time}:00`
+                        )
+                    }))
+                    .filter(reservation =>
+                        Number.isFinite(reservation.start) &&
+                        Number.isFinite(reservation.end) &&
+                        reservation.end > reservation.start &&
+                        reservation.start < end &&
+                        reservation.end > start
+                    );
+    
+                // Evaluar el inicio de la reserva propuesta
+                // y cada nuevo inicio de una reserva coincidente.
+                const checkpoints = [
+                    start,
+                    ...overlappingReservations
+                        .map(reservation => reservation.start)
+                        .filter(time => time > start && time < end)
+                ];
+    
+                let peak = 1;
+    
+                checkpoints.forEach(time => {
+    
+                    const simultaneous =
+                        1 + overlappingReservations.filter(reservation =>
+                            reservation.start <= time &&
+                            reservation.end > time
+                        ).length;
+    
+                    peak = Math.max(peak, simultaneous);
+    
+                });
+    
+                return {
+                    id: location.id,
+                    name: location.name,
+                    capacity,
+                    peak,
+                    reachesCapacity: peak >= capacity
+                };
+    
+            })
+            .filter(Boolean);
+    }
+    
+    
+    // Actualizar la advertencia visual del formulario
+    function updateCapacityNotice(form){
+    
+        const notice = document.getElementById("capacityNotice");
+    
+        if(!notice) return [];
+    
+        const fd = new FormData(form);
+    
+        const data = {
+            date: fd.get("date"),
+            time: fd.get("time"),
+            end_date: fd.get("end_date"),
+            end_time: fd.get("end_time"),
+            work_location_ids: fd.getAll("work_location_ids")
+        };
+    
+        const excludeDeliveryId =
+            editingRecord?.kind === "delivery"
+                ? editingRecord.id
+                : null;
+    
+        const analysis = getCapacityAnalysis(
+            data,
+            excludeDeliveryId
+        );
+    
+        if(!analysis.length){
+    
+            notice.hidden = true;
+            notice.textContent = "";
+            notice.className = "capacity-notice";
+    
+            return [];
+        }
+    
+        const hasWarning = analysis.some(
+            item => item.reachesCapacity
+        );
+    
+        notice.className =
+            `capacity-notice ${hasWarning ? "warning" : "ok"}`;
+    
+        notice.textContent = analysis.map(item => {
+    
+            let status;
+    
+            if(item.peak > item.capacity){
+                status = "Se supera la capacidad de referencia.";
+            }else if(item.peak === item.capacity){
+                status = "Se alcanza la capacidad de referencia.";
+            }else{
+                status = "Dentro de la capacidad de referencia.";
+            }
+    
+            return `${item.name}: ${item.peak}/${item.capacity} reservas simultáneas. ${status}`;
+    
+        }).join("\n") +
+        "\nEsta advertencia es informativa y no impide guardar la reserva.";
+    
+        notice.hidden = false;
+    
+        return analysis;
+    }
+    
+    
+    // Actualizar el cálculo cuando cambian las fechas,
+    // horas o laboratorios seleccionados.
+    const deliveryCapacityForm =
+        document.getElementById("deliveryForm");
+    
+    ["date", "time", "end_date", "end_time"].forEach(name => {
+    
+        deliveryCapacityForm.elements[name].addEventListener(
+            "input",
+            () => updateCapacityNotice(deliveryCapacityForm)
+        );
+    
+        deliveryCapacityForm.elements[name].addEventListener(
+            "change",
+            () => updateCapacityNotice(deliveryCapacityForm)
+        );
+    
+    });
+    
+    deliveryCapacityForm
+        .querySelectorAll('input[name="work_location_ids"]')
+        .forEach(input => {
+    
+            input.addEventListener("change", () => {
+                updateCapacityNotice(deliveryCapacityForm);
+            });
+    
+        });
+    
+    deliveryCapacityForm.addEventListener("reset", () => {
+    
+        setTimeout(() => {
+            updateCapacityNotice(deliveryCapacityForm);
+        }, 0);
+    
+    });
+    
     document.querySelectorAll('input[type="date"]').forEach(el=>{
       el.value=dateValue;
     });
@@ -2777,6 +3007,34 @@
         return;
       }
       
+      // Comprobar la capacidad de los laboratorios.
+      // Al editar, excluir la reserva que se está modificando.
+      const capacityAnalysis = updateCapacityNotice(form);
+      
+      const capacityWarnings = capacityAnalysis.filter(
+          item => item.reachesCapacity
+      );
+      
+      if(capacityWarnings.length){
+      
+          const warningMessage = capacityWarnings.map(item => {
+      
+              const condition = item.peak > item.capacity
+                  ? "supera"
+                  : "alcanza";
+      
+              return `${item.name}: ${item.peak}/${item.capacity}. Se ${condition} la capacidad configurada.`;
+      
+          }).join("\n");
+      
+          alert(
+              "ADVERTENCIA DE CAPACIDAD\n\n" +
+              warningMessage +
+              "\n\nLa reserva se guardará igualmente."
+          );
+      
+      }
+      
       const items=getLines("deliveryLines");
     
       if(!data.school){
@@ -3399,7 +3657,10 @@
             kind: "delivery",
             id: d.id
         };
-
+        
+        // Actualizar la capacidad excluyendo la reserva actual.
+        updateCapacityNotice(form);
+        
         document.querySelectorAll("#deliveryLines .material-row")
             .forEach(row => updateDeliveryQuantityLimit(row));
     
