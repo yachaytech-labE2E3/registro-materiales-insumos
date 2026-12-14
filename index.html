@@ -2155,6 +2155,7 @@
         });
     }
     
+    
     function showMaterialOptions(row, query = "") {
         const select = row.querySelector(
             'select[aria-label="Material o insumo"]'
@@ -2172,12 +2173,65 @@
             .filter(Boolean);
     
         const isReturnForm = row.parentElement.id === "returnLines";
-
+        const isDeliveryForm = row.parentElement.id === "deliveryLines";
+    
+        let existingDelivery = null;
+    
+        if (isDeliveryForm && editingRecord?.kind === "delivery") {
+            existingDelivery = state.deliveries.find(
+                delivery => delivery.id === editingRecord.id
+            );
+        }
+    
+        let reservation = null;
+    
+        if (isDeliveryForm) {
+            const form = row.closest("form");
+    
+            reservation = {
+                date: form.elements["date"].value,
+                time: form.elements["time"].value,
+                end_date: form.elements["end_date"].value,
+                end_time: form.elements["end_time"].value
+            };
+        }
+    
         let results = materialsCatalog
-            .filter(material =>
-                !usedByOthers.includes(material.id) &&
-                (!isReturnForm || material.item_type !== "Consumible")
-            )
+            .filter(material => {
+                if (usedByOthers.includes(material.id)) {
+                    return false;
+                }
+    
+                if (isReturnForm && material.item_type === "Consumible") {
+                    return false;
+                }
+    
+                // En devoluciones se mantienen los materiales disponibles
+                // para consultar y registrar devoluciones históricas.
+                if (!isDeliveryForm) {
+                    return true;
+                }
+    
+                // Al editar, conservar los materiales que ya pertenecen
+                // a esa entrega, aunque su stock actual sea cero.
+                const alreadyInDelivery = existingDelivery?.items?.some(
+                    item => item.materialId === material.id
+                );
+    
+                if (alreadyInDelivery) {
+                    return true;
+                }
+    
+                // En entregas nuevas, mostrar únicamente materiales
+                // con disponibilidad positiva para el horario seleccionado.
+                return getAvailableStock(
+                    material.id,
+                    reservation,
+                    editingRecord?.kind === "delivery"
+                        ? editingRecord.id
+                        : null
+                ) > 0;
+            })
             .map(material => ({
                 material,
                 score: normalizedQuery
@@ -2195,7 +2249,7 @@
     
         if (!results.length) {
             optionsBox.innerHTML =
-                '<div class="material-no-results">No se encontraron coincidencias.</div>';
+                '<div class="material-no-results">No hay materiales con stock disponible.</div>';
         } else {
             results.slice(0, 15).forEach(({ material }) => {
                 const option = document.createElement("button");
@@ -2231,6 +2285,7 @@
     
         optionsBox.classList.add("show");
     }
+
     
     function materialRow(containerId) {
         const container = document.getElementById(containerId);
