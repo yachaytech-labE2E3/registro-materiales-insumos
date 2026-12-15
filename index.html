@@ -349,6 +349,17 @@
         border:2px dashed #F59E0B;
         border-radius:3px;
     }
+    .conditional-material-badge{
+        display:inline-block;
+        margin-left:7px;
+        padding:3px 7px;
+        border-radius:5px;
+        background:#FEF3C7;
+        color:#92400E;
+        border:1px solid #F59E0B;
+        font-size:10px;
+        font-weight:700;
+    }
     /* Menú contextual del calendario */
     .calendar-context-menu{
       display:none;
@@ -1757,23 +1768,35 @@
             };
         });
     
-        // Consultar las reservas que dependen de devoluciones futuras
-        const { data: conditionalIds, error: conditionalError } =
-            await supabaseClient.rpc("get_conditional_delivery_ids");
-
+        // Consultar los materiales que condicionan cada reserva
+        const { data: conditionalMaterials, error: conditionalError } =
+            await supabaseClient.rpc("get_conditional_delivery_materials");
+        
         if (conditionalError) {
             console.error(
-                "Error consultando reservas condicionadas:",
+                "Error consultando materiales condicionantes:",
                 conditionalError
             );
             state.conditionalDeliveryIds = new Set();
+            state.conditionalMaterialsByDelivery = new Map();
         } else {
             state.conditionalDeliveryIds = new Set(
-                (conditionalIds || []).map(row => row.delivery_id)
+                (conditionalMaterials || []).map(row => row.delivery_id)
             );
+        
+            state.conditionalMaterialsByDelivery = new Map();
+        
+            (conditionalMaterials || []).forEach(row => {
+                if (!state.conditionalMaterialsByDelivery.has(row.delivery_id)) {
+                    state.conditionalMaterialsByDelivery.set(row.delivery_id, new Set());
+                }
+        
+                state.conditionalMaterialsByDelivery
+                    .get(row.delivery_id)
+                    .add(row.material_id);
+            });
         }
-
-        console.log("Entregas cargadas:", state.deliveries.length);
+        
         console.log(
             "Reservas condicionadas:",
             state.conditionalDeliveryIds.size
@@ -1886,7 +1909,8 @@
         deliveries: [],
         returns: [],
         calendar: null,
-        conditionalDeliveryIds: new Set()
+        conditionalDeliveryIds: new Set(),
+        conditionalMaterialsByDelivery: new Map()
     };
     let activeCalendarFilter = "all";
 
@@ -4734,10 +4758,27 @@
           !p.deliveryConfirmed ||
           !hasPendingMaterials(p);
     
+      const conditionalMaterialIds =
+          state.conditionalMaterialsByDelivery.get(p.id) || new Set();
+      
       const lines=(p.items||[])
-        .filter(x => Number(x.quantity) > 0)
-        .map(x=>`<li>${x.quantity} ${escapeHtml(x.unit)} · ${escapeHtml(x.material)}</li>`)
-        .join("");
+          .filter(x => Number(x.quantity) > 0)
+          .map(x => {
+              const isConditional =
+                  p.kind === "delivery" &&
+                  conditionalMaterialIds.has(x.materialId);
+      
+              return `
+                  <li>
+                      ${x.quantity} ${escapeHtml(x.unit)} ·
+                      ${escapeHtml(x.material)}
+                      ${isConditional
+                          ? '<span class="conditional-material-badge">Condiciona la reserva</span>'
+                          : ""}
+                  </li>
+              `;
+          })
+          .join("");
     
       let dateDetails="";
       if(p.kind==="return"){
