@@ -326,7 +326,32 @@
     .fc .fc-button:focus{box-shadow:0 0 0 3px #bfdbfe!important}
     .fc .fc-daygrid-event{white-space:normal}
     .fc-event{cursor:pointer;}
+    .fc-event.conditional-delivery-event{
+        border:2px dashed #F59E0B !important;
+    }
     .fc .fc-timegrid-event{min-height:40px;}
+    /* Reservas condicionadas a una devolución futura */
+    .fc-event.conditional-delivery-event{
+        border:2px dashed #F59E0B !important;
+        border-radius:5px;
+    }
+    
+    .legend-conditional{
+        display:inline-flex;
+        align-items:center;
+        gap:5px;
+        padding:6px 9px;
+        color:#475569;
+        font:inherit;
+    }
+    
+    .conditional-legend-border{
+        display:inline-block;
+        width:14px;
+        height:10px;
+        border:2px dashed #F59E0B;
+        border-radius:3px;
+    }
     /* Menú contextual del calendario */
     .calendar-context-menu{
       display:none;
@@ -1020,6 +1045,10 @@
                   <i class="dot" style="background:#C4B5FD"></i>
                   Nota de devolución
               </button>
+              <span class="legend-conditional">
+                  <i class="conditional-legend-border"></i>
+                  ⏳ Reserva condicionada
+              </span>
           </div>
         </div>
         <div class="calendar-scroll"><div id="calendar"></div></div>
@@ -1731,8 +1760,28 @@
             };
         });
     
+        // Consultar las reservas que dependen de devoluciones futuras
+        const { data: conditionalIds, error: conditionalError } =
+            await supabaseClient.rpc("get_conditional_delivery_ids");
+
+        if (conditionalError) {
+            console.error(
+                "Error consultando reservas condicionadas:",
+                conditionalError
+            );
+            state.conditionalDeliveryIds = new Set();
+        } else {
+            state.conditionalDeliveryIds = new Set(
+                (conditionalIds || []).map(row => row.delivery_id)
+            );
+        }
+
         console.log("Entregas cargadas:", state.deliveries.length);
-    
+        console.log(
+            "Reservas condicionadas:",
+            state.conditionalDeliveryIds.size
+        );
+
         return state.deliveries;
     }
 
@@ -1836,7 +1885,12 @@
 
     let technicians = [];
     const materials = ["Tubos de ensayo","Vasos de precipitación","Puntas para micropipeta","Guantes","Papel filtro","Probeta","Matraz Erlenmeyer","Reactivo de laboratorio"];
-    const state = { deliveries: [], returns: [], calendar: null };
+    const state = {
+        deliveries: [],
+        returns: [],
+        calendar: null,
+        conditionalDeliveryIds: new Set()
+    };
     let activeCalendarFilter = "all";
 
     let editingRecord = null;
@@ -2936,12 +2990,18 @@
                 activeCalendarFilter === "all" ||
                 activeCalendarFilter === category
             ){
+                const isConditional =
+                    state.conditionalDeliveryIds.has(d.id);
+
                 state.calendar.addEvent({
-                    title:`Entrega · ${d.student}`,
+                    title:`${isConditional ? "⏳ " : ""}Entrega · ${d.student}`,
                     start:eventDate(d),
                     end:eventEndDate(d),
                     backgroundColor:eventColor,
-                    borderColor:eventColor,
+                    borderColor:isConditional ? "#F59E0B" : eventColor,
+                    classNames: isConditional
+                        ? ["conditional-delivery-event"]
+                        : [],
                     textColor:
                         category === "pending" ? "#78350F" :
                         category === "confirmed" ? "#1E3A8A" :
