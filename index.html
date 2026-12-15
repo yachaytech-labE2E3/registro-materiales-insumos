@@ -326,9 +326,6 @@
     .fc .fc-button:focus{box-shadow:0 0 0 3px #bfdbfe!important}
     .fc .fc-daygrid-event{white-space:normal}
     .fc-event{cursor:pointer;}
-    .fc-event.conditional-delivery-event{
-        border:2px dashed #F59E0B !important;
-    }
     .fc .fc-timegrid-event{min-height:40px;}
     /* Reservas condicionadas a una devolución futura */
     .fc-event.conditional-delivery-event{
@@ -4270,6 +4267,7 @@
           }
       
           await loadMaterialsFromSupabase();
+          await loadDeliveriesFromSupabase();
           await loadReturnsFromSupabase();
           refreshDeliveryQuantityLimits();
           
