@@ -4779,14 +4779,14 @@
       
                   if (isConsumable(x)) {
                       // Los consumibles se muestran en verde.
-                      materialColor = "#16834a";
+                      materialColor = "#6B8E23";
       
                   } else {
                       const pending = getPendingQuantity(p, x);
       
                       if (pending > 0) {
                           // Materiales con devolución pendiente.
-                          materialColor = "#c62828";
+                          materialColor = "#E57373";
       
                           materialText += `
                               · Faltan ${pending} por devolver
@@ -4794,7 +4794,7 @@
       
                       } else {
                           // Materiales completamente devueltos.
-                          materialColor = "#16834a";
+                          materialColor = "#6B8E23";
                       }
                   }
               }
