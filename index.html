@@ -4764,14 +4764,46 @@
       const lines=(p.items||[])
           .filter(x => Number(x.quantity) > 0)
           .map(x => {
+      
               const isConditional =
                   p.kind === "delivery" &&
                   conditionalMaterialIds.has(x.materialId);
       
+              let materialColor = "";
+              let materialText = `
+                  ${x.quantity} ${escapeHtml(x.unit)} ·
+                  ${escapeHtml(x.material)}
+              `;
+      
+              if (p.kind === "delivery" && p.deliveryConfirmed) {
+      
+                  if (isConsumable(x)) {
+                      // Los consumibles se muestran en verde.
+                      materialColor = "#16834a";
+      
+                  } else {
+                      const pending = getPendingQuantity(p, x);
+      
+                      if (pending > 0) {
+                          // Materiales con devolución pendiente.
+                          materialColor = "#c62828";
+      
+                          materialText += `
+                              · Faltan ${pending} por devolver
+                          `;
+      
+                      } else {
+                          // Materiales completamente devueltos.
+                          materialColor = "#16834a";
+                      }
+                  }
+              }
+      
               return `
                   <li>
-                      ${x.quantity} ${escapeHtml(x.unit)} ·
-                      ${escapeHtml(x.material)}
+                      <strong style="color:${materialColor || 'inherit'}">
+                          ${materialText}
+                      </strong>
                       ${isConditional
                           ? '<span class="conditional-material-badge">Condiciona la reserva</span>'
                           : ""}
