@@ -2723,7 +2723,8 @@
     let workLocationsCatalog = [];
     
     async function loadMaterialsFromSupabase() {
-    
+
+        // 1. Consultar materiales activos.
         const { data, error } = await supabaseClient
             .from("materials")
             .select(`
@@ -2735,28 +2736,69 @@
                 uitey_code,
                 location,
                 unit,
-                current_stock,
                 active
             `)
             .eq("active", true)
             .order("description", { ascending: true });
     
-        if (error) {
-            console.error("Error cargando materiales:", error);
-            throw error;
+        if (error) throw error;
+    
+        // 2. Identificar la ubicación LABORATORIO.
+        const { data: laboratory, error: locationError } =
+            await supabaseClient
+                .from("inventory_locations")
+                .select("id")
+                .eq("code", "LABORATORIO")
+                .eq("active", true)
+                .maybeSingle();
+    
+        if (locationError) throw locationError;
+    
+        if (!laboratory) {
+            throw new Error(
+                "No se encontró la ubicación activa LABORATORIO."
+            );
         }
     
-        materialsCatalog = data || [];
-
-        // Actualizar los desplegables que ya existen
+        // 3. Consultar exclusivamente los saldos de LABORATORIO.
+        const { data: balances, error: balanceError } =
+            await supabaseClient
+                .from("inventory_balances")
+                .select("material_id, quantity, loanable")
+                .eq("location_id", laboratory.id);
+    
+        if (balanceError) throw balanceError;
+    
+        const balanceMap = new Map(
+            (balances || []).map(item => [
+                item.material_id,
+                {
+                    quantity: Number(item.quantity) || 0,
+                    loanable: item.loanable === true
+                }
+            ])
+        );
+    
+        // 4. Incorporar el saldo real del laboratorio al catálogo.
+        materialsCatalog = (data || []).map(material => {
+            const balance = balanceMap.get(material.id);
+    
+            return {
+                ...material,
+                lab_stock: balance?.quantity || 0,
+                lab_loanable: balance?.loanable === true
+            };
+        });
+    
+        // 5. Actualizar los desplegables existentes.
         document.querySelectorAll(
             '.material-row select[aria-label="Material o insumo"]'
         ).forEach(select => {
             populateMaterialSelect(select, select.value);
         });
     
-        console.log("Conexión con Supabase correcta.");
-        console.log("Materiales activos cargados:", materialsCatalog.length);
+        console.log("Materiales activos:", materialsCatalog.length);
+        console.log("Saldos consultados: LABORATORIO");
     
         return materialsCatalog;
     }
