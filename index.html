@@ -502,39 +502,150 @@
     .modal h3{
       padding-right:35px;
     }
-    /* Configuración para imprimir los detalles de una actividad */
-    @media print{
-      body *{
-        visibility:hidden !important;
-      }
+
+    /* =========================================
+       MODO DE SELECCIÓN PARA IMPRESIÓN
+    ========================================= */
     
-      #eventModal,
-      #eventModal *{
-        visibility:visible !important;
-      }
+    #calendarPrintControls {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        flex-wrap: wrap;
+    }
     
-      #eventModal{
-        display:block !important;
-        position:absolute;
-        inset:0;
-        padding:0;
-        background:#fff;
-        z-index:99999;
-      }
+    #calendarPrintCount {
+        font-size: 11px;
+        font-weight: 750;
+        color: #174b83;
+        padding: 6px 9px;
+        background: #eaf2fb;
+        border-radius: 7px;
+    }
     
-      #eventModal .modal{
-        width:100%;
-        max-width:none;
-        box-shadow:none;
-        border-radius:0;
-        padding:20px;
-      }
+    .calendar-print-mode .fc-event {
+        position: relative;
+        cursor: pointer !important;
+        padding-right: 25px !important;
+    }
     
-      #eventModal .modal-actions,
-      #eventModal .delivery-confirmation,
-      #eventModal .modal-close{
-        display:none!important;
-      }
+    .calendar-print-checkbox {
+        display: none;
+    }
+    
+    .calendar-print-mode .calendar-print-checkbox {
+        display: flex;
+        position: absolute;
+        top: 4px;
+        right: 4px;
+        width: 17px;
+        height: 17px;
+        align-items: center;
+        justify-content: center;
+        background: #fff;
+        border: 1.5px solid #64748b;
+        border-radius: 4px;
+        z-index: 10;
+        pointer-events: none;
+    }
+    
+    .calendar-print-mode .fc-event.calendar-print-selected
+    .calendar-print-checkbox {
+        background: #2563eb;
+        border-color: #2563eb;
+    }
+    
+    .calendar-print-mode .fc-event.calendar-print-selected
+    .calendar-print-checkbox::after {
+        content: "✓";
+        color: #fff;
+        font-size: 13px;
+        font-weight: 800;
+    }
+    
+    .calendar-print-mode .fc-event.calendar-print-selected {
+        outline: 2px solid #2563eb;
+        outline-offset: 1px;
+    }
+    
+    /* Zona independiente para preparar los registros impresos */
+    
+    #bulkPrintArea {
+        display: none;
+    }
+    
+    @page {
+        size: A4 portrait;
+        margin: 12mm;
+    }
+    
+    @media print {
+    
+        body * {
+            visibility: hidden !important;
+        }
+    
+        #bulkPrintArea,
+        #bulkPrintArea * {
+            visibility: visible !important;
+        }
+    
+        #bulkPrintArea {
+            display: block !important;
+            position: absolute;
+            left: 0;
+            top: 0;
+            width: 100%;
+            background: #fff;
+        }
+    
+        #bulkPrintArea .print-record {
+            display: block;
+            width: 100%;
+            margin: 0 0 8mm;
+            padding: 0;
+            border: 0;
+            break-inside: avoid-page;
+            page-break-inside: avoid;
+        }
+    
+        #bulkPrintArea .modal {
+            position: static;
+            width: 100%;
+            max-width: none;
+            padding: 0;
+            border: 0;
+            border-radius: 0;
+            box-shadow: none;
+            background: #fff;
+        }
+    
+        #bulkPrintArea .modal h3 {
+            font-size: 16px;
+            color: #174b83;
+            border-bottom: 1px solid #dbe3ec;
+            padding-bottom: 8px;
+        }
+    
+        #bulkPrintArea .modal p,
+        #bulkPrintArea .modal li {
+            font-size: 11px;
+            line-height: 1.5;
+        }
+    
+        #bulkPrintArea .modal ul {
+            padding-left: 20px;
+        }
+    
+        #bulkPrintArea .modal-actions,
+        #bulkPrintArea .modal-close,
+        #bulkPrintArea .delivery-confirmation {
+            display: none !important;
+        }
+    
+        #bulkPrintArea .print-record:last-child {
+            margin-bottom: 0;
+        }
     }
     footer{text-align:center;color:#8793a3;font-size:11px;padding:22px}
     @media(max-width:900px){.forms{grid-template-columns:1fr}.wrap{padding:14px}.panel{padding:16px}}
@@ -1320,6 +1431,23 @@
         <div class="section-title">
           <h2>Calendario de actividades</h2>
           <div class="legend">
+              <button type="button" class="legend-filter" id="toggleCalendarPrint">
+                  <span>▣</span> Imprimir
+              </button>
+              
+              <span id="calendarPrintControls" hidden>
+                  <span id="calendarPrintCount">0 seleccionados</span>
+              
+                  <button type="button" class="legend-filter"
+                      id="printSelectedEvents" disabled>
+                      Imprimir seleccionados
+                  </button>
+              
+                  <button type="button" class="legend-filter"
+                      id="cancelCalendarPrint">
+                      Cancelar
+                  </button>
+              </span>
               <button type="button" class="legend-filter active"
                   data-calendar-filter="all" aria-pressed="true">
                   Mostrar todos
@@ -2995,9 +3123,16 @@
         conditionalMaterialsByDelivery: new Map()
     };
     let activeCalendarFilter = "all";
-
     let editingRecord = null;
     let currentCalendarRecord = null;
+    
+    // ======================================
+    // SELECCIÓN MÚLTIPLE PARA IMPRESIÓN
+    // ======================================
+    
+    let calendarPrintMode = false;
+    
+    const selectedCalendarPrintRecords = new Map();
     const today = new Date();
     const dateValue = `${today.getFullYear()}-${String(today.getMonth()+1).padStart(2,"0")}-${String(today.getDate()).padStart(2,"0")}`;
 
@@ -5968,10 +6103,293 @@
       currentCalendarRecord=null;
     });
 
-    // Imprimir los detalles de la actividad
-    document.getElementById("printEvent").addEventListener("click",()=>{
-      window.print();
+    
+    // ======================================
+    // IMPRESIÓN MÚLTIPLE DESDE EL CALENDARIO
+    // ======================================
+    
+    function getCalendarPrintRecord(kind, id) {
+    
+        if (kind === "delivery") {
+    
+            const delivery = state.deliveries.find(d => d.id === id);
+    
+            if (!delivery) return null;
+    
+            const isConditional =
+                state.conditionalDeliveryIds.has(delivery.id);
+    
+            return {
+                kind,
+                id,
+                title: `${isConditional ? "⏳ " : ""}Entrega · ${delivery.student}`,
+                details: {
+                    ...delivery,
+                    kind: "delivery"
+                }
+            };
+        }
+    
+        if (kind === "return") {
+    
+            const returned = state.returns.find(r => r.id === id);
+    
+            if (!returned) return null;
+    
+            const delivery = state.deliveries.find(
+                d => d.id === returned.deliveryId
+            );
+    
+            return {
+                kind,
+                id,
+                title: `Devolución · ${returned.student}`,
+                details: {
+                    ...returned,
+                    kind: "return",
+                    deliveryDate: delivery?.date || "",
+                    deliveryTime: delivery?.time || ""
+                }
+            };
+        }
+    
+        return null;
+    }
+    
+    
+    // Actualizar la apariencia de los eventos seleccionados
+    
+    function updateCalendarPrintVisuals() {
+    
+        document.querySelectorAll("#calendar .fc-event").forEach(eventEl => {
+    
+            const key = eventEl.dataset.printKey;
+    
+            const selected =
+                key && selectedCalendarPrintRecords.has(key);
+    
+            eventEl.classList.toggle(
+                "calendar-print-selected",
+                Boolean(selected)
+            );
+        });
+    }
+    
+    
+    // Actualizar controles y contador
+    
+    function updateCalendarPrintUI() {
+    
+        const controls =
+            document.getElementById("calendarPrintControls");
+    
+        const count =
+            document.getElementById("calendarPrintCount");
+    
+        const printButton =
+            document.getElementById("printSelectedEvents");
+    
+        const toggleButton =
+            document.getElementById("toggleCalendarPrint");
+    
+        const calendar =
+            document.getElementById("calendar");
+    
+        controls.hidden = !calendarPrintMode;
+    
+        toggleButton.textContent =
+            calendarPrintMode ? "Salir de selección" : "▣ Imprimir";
+    
+        toggleButton.classList.toggle(
+            "active",
+            calendarPrintMode
+        );
+    
+        calendar.classList.toggle(
+            "calendar-print-mode",
+            calendarPrintMode
+        );
+    
+        count.textContent =
+            `${selectedCalendarPrintRecords.size} seleccionados`;
+    
+        printButton.disabled =
+            selectedCalendarPrintRecords.size === 0;
+    
+        updateCalendarPrintVisuals();
+    }
+    
+    
+    // Activar o desactivar el modo de selección
+    
+    function exitCalendarPrintMode() {
+    
+        calendarPrintMode = false;
+    
+        selectedCalendarPrintRecords.clear();
+    
+        updateCalendarPrintUI();
+    }
+    
+    
+    // Seleccionar o deseleccionar un evento
+    
+    function toggleCalendarPrintSelection(event) {
+    
+        const details = event.extendedProps.details;
+    
+        if (!details?.id || !details?.kind) return;
+    
+        const key = `${details.kind}:${details.id}`;
+    
+        if (selectedCalendarPrintRecords.has(key)) {
+    
+            selectedCalendarPrintRecords.delete(key);
+    
+        } else {
+    
+            selectedCalendarPrintRecords.set(key, {
+                kind: details.kind,
+                id: details.id
+            });
+        }
+    
+        updateCalendarPrintUI();
+    }
+    
+    
+    // Preparar e imprimir uno o varios registros
+    
+    function printCalendarRecords(records) {
+    
+        const printArea = document.getElementById("bulkPrintArea");
+    
+        const previousRecord = currentCalendarRecord;
+    
+        printArea.innerHTML = "";
+    
+        records.forEach(record => {
+    
+            const printable = getCalendarPrintRecord(
+                record.kind,
+                record.id
+            );
+    
+            if (!printable) return;
+    
+            // Reutilizar exactamente la función que genera
+            // los detalles actuales del calendario.
+    
+            showEvent({
+                event: {
+                    title: printable.title,
+                    extendedProps: {
+                        details: printable.details
+                    }
+                }
+            });
+    
+            // Copiar los detalles completos del modal.
+    
+            const modalContent =
+                document.querySelector("#eventModal .modal").cloneNode(true);
+    
+            // Quitar controles que no forman parte del documento.
+    
+            modalContent.querySelector(".modal-close")?.remove();
+            modalContent.querySelector(".modal-actions")?.remove();
+            modalContent.querySelector(".delivery-confirmation")?.remove();
+    
+            const section = document.createElement("section");
+    
+            section.className = "print-record";
+    
+            section.appendChild(modalContent);
+    
+            printArea.appendChild(section);
+        });
+    
+        // Cerrar el modal sin alterar los registros.
+    
+        modal.classList.remove("show");
+    
+        currentCalendarRecord = previousRecord;
+    
+        if (!printArea.children.length) {
+    
+            printArea.innerHTML = "";
+    
+            alert("No se encontraron los registros seleccionados.");
+    
+            return;
+        }
+    
+        // La selección termina después de imprimir.
+    
+        window.print();
+    
+        printArea.innerHTML = "";
+    
+        exitCalendarPrintMode();
+    }
+    
+    
+    // Botón principal Imprimir
+    
+    document.getElementById("toggleCalendarPrint")
+    .addEventListener("click", () => {
+    
+        if (calendarPrintMode) {
+    
+            exitCalendarPrintMode();
+    
+            return;
+        }
+    
+        modal.classList.remove("show");
+    
+        currentCalendarRecord = null;
+    
+        calendarPrintMode = true;
+    
+        updateCalendarPrintUI();
     });
+    
+    
+    // Cancelar selección
+    
+    document.getElementById("cancelCalendarPrint")
+    .addEventListener("click", () => {
+    
+        exitCalendarPrintMode();
+    });
+    
+    
+    // Imprimir registros seleccionados
+    
+    document.getElementById("printSelectedEvents")
+    .addEventListener("click", () => {
+    
+        if (!selectedCalendarPrintRecords.size) return;
+    
+        const records = [
+            ...selectedCalendarPrintRecords.values()
+        ];
+    
+        printCalendarRecords(records);
+    });
+    
+    
+    // Conservar también la impresión individual del modal.
+    
+    document.getElementById("printEvent")
+    .addEventListener("click", () => {
+    
+        if (!currentCalendarRecord) return;
+    
+        printCalendarRecords([currentCalendarRecord]);
+    });
+
 
     document.getElementById("createReturnFromDelivery")
     .addEventListener("click", () => {
@@ -6417,41 +6835,80 @@
             day:"Día"
           },
 
+          
           eventDidMount: function(info) {
-
-            // Detectar el toque en dispositivos móviles
-            info.el.addEventListener("pointerup", function(e) {
           
-              if(e.pointerType !== "touch") return;
+              const details = info.event.extendedProps.details || {};
           
-              // Registrar el momento del toque
-              lastTouchEventClick = Date.now();
+              const key = `${details.kind}:${details.id}`;
           
-              // Cancelar una apertura táctil anterior pendiente
-              clearTimeout(touchOpenTimer);
+              info.el.dataset.printKey = key;
           
-              // Esperar a que el navegador termine de procesar el toque
-              const selectedEvent = info.event;
+              // Cuadrado de selección visible solamente
+              // cuando está activo el modo de impresión.
           
-              touchOpenTimer = setTimeout(() => {
-                showEvent({ event: selectedEvent });
-              }, 100);
+              const checkbox = document.createElement("span");
           
-            });
+              checkbox.className = "calendar-print-checkbox";
+          
+              checkbox.setAttribute("aria-hidden", "true");
+          
+              info.el.appendChild(checkbox);
+          
+              updateCalendarPrintVisuals();
+          
+              // Detectar el toque en dispositivos móviles.
+          
+              info.el.addEventListener("pointerup", function(e) {
+          
+                  if (calendarPrintMode) return;
+          
+                  if (e.pointerType !== "touch") return;
+          
+                  lastTouchEventClick = Date.now();
+          
+                  clearTimeout(touchOpenTimer);
+          
+                  const selectedEvent = info.event;
+          
+                  touchOpenTimer = setTimeout(() => {
+          
+                      if (calendarPrintMode) return;
+          
+                      showEvent({ event: selectedEvent });
+          
+                  }, 100);
+          
+              });
           
           },
+
+          
           
           eventClick: function(info) {
           
-            // Evitar que el mismo toque abra el modal dos veces
-            if(Date.now() - lastTouchEventClick < 700) {
-              return;
-            }
+              // En modo impresión, seleccionar directamente
+              // el evento sin abrir el modal.
           
-            // En computadora, abrir normalmente
-            showEvent(info);
+              if (calendarPrintMode) {
+          
+                  info.jsEvent.preventDefault();
+          
+                  toggleCalendarPrintSelection(info.event);
+          
+                  return;
+              }
+          
+              // Evitar que el mismo toque abra el modal dos veces.
+          
+              if (Date.now() - lastTouchEventClick < 700) {
+                  return;
+              }
+          
+              showEvent(info);
           
           },
+
 
           eventDisplay:"block",
           dayMaxEvents:true,
@@ -6542,5 +6999,6 @@
     });
   </script>
  </div>
+<div id="bulkPrintArea"></div>    
 </body>
 </html>
