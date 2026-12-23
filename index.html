@@ -2559,6 +2559,19 @@
             await supabaseClient.auth.signOut();
             throw new Error("Tu usuario no está autorizado o está desactivado.");
         }
+
+        // Acceso al módulo Inventario: administradores y técnicos.
+        const inventoryNavButton = document.querySelector(
+            '.nav button[data-view="inventario"]'
+        );
+        
+        const canAccessInventory = ["admin", "tecnico"].includes(
+            String(profile.role || "").toLowerCase()
+        );
+        
+        if (inventoryNavButton) {
+            inventoryNavButton.hidden = !canAccessInventory;
+        }
     
         // Usuario autenticado y activo
         // Primero cargar el catálogo y después mostrar la aplicación
