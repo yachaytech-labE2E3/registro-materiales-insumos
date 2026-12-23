@@ -3855,13 +3855,12 @@
             m => m.id === materialId
         );
     
-        if (!material || material.current_stock === null) {
-            return 0;
-        }
+        if (!material) return 0;
     
-        const stock = Number(material.current_stock) || 0;
+        // El saldo ya refleja los consumibles descontados
+        // al registrar las reservas en Supabase.
+        const stock = Number(material.lab_stock) || 0;
     
-        // Los consumibles ya se descuentan al agendarse.
         if (material.item_type === "Consumible") {
             return stock;
         }
@@ -3876,7 +3875,6 @@
             reservation.end_time
         );
     
-        // Sin un intervalo válido no podemos calcular disponibilidad.
         if (
             !Number.isFinite(requestedStart) ||
             !Number.isFinite(requestedEnd) ||
@@ -3885,8 +3883,6 @@
             return 0;
         }
     
-        // Las reservas pendientes ocupan stock solamente
-        // cuando coinciden temporalmente con la nueva reserva.
         const reserved = state.deliveries
             .filter(delivery => {
                 if (
@@ -3906,16 +3902,10 @@
                     delivery.end_time
                 );
     
-                if (
-                    !Number.isFinite(existingStart) ||
-                    !Number.isFinite(existingEnd) ||
-                    existingEnd <= existingStart
-                ) {
-                    return false;
-                }
-    
-                // Comprobar superposición de horarios.
                 return (
+                    Number.isFinite(existingStart) &&
+                    Number.isFinite(existingEnd) &&
+                    existingEnd > existingStart &&
                     requestedStart < existingEnd &&
                     existingStart < requestedEnd
                 );
@@ -3928,8 +3918,6 @@
                 0
             );
     
-        // Las confirmadas ya están descontadas del stock físico
-        // en Supabase y permanecen ocupadas hasta su devolución.
         return Math.max(0, stock - reserved);
     }
 
