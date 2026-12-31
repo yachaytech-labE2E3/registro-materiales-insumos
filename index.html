@@ -1585,9 +1585,10 @@
       </div>
     
       <div class="inventory-demo">
-        <strong>Versión de diseño:</strong>
-        Los datos son demostrativos. Las operaciones todavía no modifican
-        las existencias reales ni guardan información en Supabase.
+          <strong>Consulta conectada:</strong>
+          Las existencias se consultan directamente desde
+          inventory_balances. Los movimientos y formularios
+          de operaciones todavía están pendientes de conexión.
       </div>
     
       <!-- 1. EXISTENCIAS -->
@@ -1600,27 +1601,25 @@
         </div>
     
         <div class="inventory-summary">
-
-          <div class="inventory-stat">
-            <span>Materiales de ejemplo</span>
-            <strong>2</strong>
-          </div>
+            <div class="inventory-stat">
+                <span>Materiales activos</span>
+                <strong id="inventoryMaterialsCount">0</strong>
+            </div>
         
-          <div class="inventory-stat">
-            <span>Tipos incluidos</span>
-            <strong>2</strong>
-          </div>
+            <div class="inventory-stat">
+                <span>Tipos de materiales</span>
+                <strong id="inventoryTypesCount">0</strong>
+            </div>
         
-          <div class="inventory-stat">
-            <span>Movimientos registrados</span>
-            <strong>0</strong>
-          </div>
+            <div class="inventory-stat">
+                <span>Movimientos registrados</span>
+                <strong id="inventoryMovementsCount">Pendiente</strong>
+            </div>
         
-          <div class="inventory-stat">
-            <span>Conexión con Supabase</span>
-            <strong>Pendiente</strong>
-          </div>
-        
+            <div class="inventory-stat">
+                <span>Conexión con Supabase</span>
+                <strong id="inventoryConnectionStatus">Pendiente</strong>
+            </div>
         </div>
     
         <div class="inventory-toolbar">
@@ -1643,180 +1642,9 @@
         </div>
     
         <div class="inventory-grid" id="inventoryCards">
-    
-          <!-- MATERIAL REUTILIZABLE -->
-    
-          <article class="inventory-card"
-            data-type="reutilizable"
-            data-location="bodega laboratorio"
-            data-search="probetas vidrio borosilicato glassco">
-    
-            <h3 class="material-name">Probetas de vidrio</h3>
-    
-            <p class="inventory-description">
-              <span class="material-description">
-                Probetas de vidrio borosilicato para laboratorio.
-              </span>
-              <br>
-              Marca: <span class="material-brand">Glassco</span>
+            <p class="inventory-empty">
+                Cargando existencias desde Supabase...
             </p>
-    
-            <div class="inventory-chips">
-              <span class="inventory-chip">Reutilizable</span>
-              <span class="inventory-chip">Unidad: unidades</span>
-            </div>
-    
-            <div class="inventory-balances">
-    
-              <div class="inventory-balance total">
-                <span>Total histórico</span>
-                <strong>40 unidades</strong>
-              </div>
-    
-              <div class="inventory-balance">
-                <span>Bodega</span>
-                <strong>10 unidades</strong>
-              </div>
-    
-              <div class="inventory-balance">
-                <span>Laboratorio disponible</span>
-                <strong>15 unidades</strong>
-              </div>
-    
-              <div class="inventory-balance">
-                <span>Prestado</span>
-                <strong>8 unidades</strong>
-              </div>
-    
-              <div class="inventory-balance">
-                <span>Roto o dañado</span>
-                <strong>3 unidades</strong>
-              </div>
-    
-              <div class="inventory-balance">
-                <span>Otras bajas</span>
-                <strong>2 unidades</strong>
-              </div>
-    
-              <div class="inventory-balance">
-                <span>Entregado definitivamente</span>
-                <strong>2 unidades</strong>
-              </div>
-    
-            </div>
-    
-            <div class="inventory-locations">
-              <strong>Ubicación en bodega:</strong>
-              <span class="location-warehouse">Estantería 2, nivel 3</span>
-              <br>
-              <strong>Ubicación en laboratorio:</strong>
-              <span class="location-lab">Armario 4, cajón 2</span>
-            </div>
-    
-            <div class="inventory-card-actions">
-    
-              <button type="button" class="btn light"
-                data-open-history="Probetas de vidrio">
-                Ver historial
-              </button>
-    
-              <button type="button" class="btn edit"
-                data-edit-material>
-                Editar información
-              </button>
-    
-            </div>
-    
-          </article>
-    
-          <!-- MATERIAL CONSUMIBLE -->
-    
-          <article class="inventory-card"
-            data-type="consumible"
-            data-location="bodega laboratorio"
-            data-search="guantes nitrilo caja generica">
-    
-            <h3 class="material-name">Guantes de nitrilo</h3>
-    
-            <p class="inventory-description">
-              <span class="material-description">
-                Guantes desechables para laboratorio.
-              </span>
-              <br>
-              Marca: <span class="material-brand">Genérica</span>
-            </p>
-    
-            <div class="inventory-chips">
-              <span class="inventory-chip">Consumible</span>
-              <span class="inventory-chip">Bodega: cajas</span>
-              <span class="inventory-chip">Laboratorio: unidades</span>
-            </div>
-    
-            <div class="inventory-balances">
-    
-              <div class="inventory-balance total">
-                <span>Total histórico</span>
-                <strong>2.000 unidades</strong>
-              </div>
-    
-              <div class="inventory-balance">
-                <span>Bodega</span>
-                <strong>5 cajas</strong>
-              </div>
-    
-              <div class="inventory-balance">
-                <span>Laboratorio disponible</span>
-                <strong>700 unidades</strong>
-              </div>
-    
-              <div class="inventory-balance">
-                <span>Consumido</span>
-                <strong>600 unidades</strong>
-              </div>
-    
-              <div class="inventory-balance">
-                <span>Roto o dañado</span>
-                <strong>100 unidades</strong>
-              </div>
-    
-              <div class="inventory-balance">
-                <span>Otras bajas</span>
-                <strong>0 unidades</strong>
-              </div>
-    
-              <div class="inventory-balance">
-                <span>Entregado definitivamente</span>
-                <strong>100 unidades</strong>
-              </div>
-    
-            </div>
-    
-            <div class="inventory-locations">
-              <strong>Presentación de bodega:</strong> Caja de 100 unidades.
-              <br>
-              <strong>Ubicación en bodega:</strong>
-              <span class="location-warehouse">Estantería 1, nivel 2</span>
-              <br>
-              <strong>Ubicación en laboratorio:</strong>
-              <span class="location-lab">Armario 3, cajón 1</span>
-            </div>
-    
-            <div class="inventory-card-actions">
-    
-              <button type="button" class="btn light"
-                data-open-history="Guantes de nitrilo">
-                Ver historial
-              </button>
-    
-              <button type="button" class="btn edit"
-                data-edit-material>
-                Editar información
-              </button>
-    
-            </div>
-    
-          </article>
-    
         </div>
     
       </div>
@@ -2735,9 +2563,10 @@
     let materialsCatalog = [];
     let workLocationsCatalog = [];
     
+    
     async function loadMaterialsFromSupabase() {
-
-        // 1. Consultar materiales activos.
+    
+        // 1. Consultar catálogo activo.
         const { data, error } = await supabaseClient
             .from("materials")
             .select(`
@@ -2756,65 +2585,274 @@
     
         if (error) throw error;
     
-        // 2. Identificar la ubicación LABORATORIO.
-        const { data: laboratory, error: locationError } =
+        // 2. Consultar ubicaciones.
+        const { data: locations, error: locationError } =
             await supabaseClient
                 .from("inventory_locations")
-                .select("id")
-                .eq("code", "LABORATORIO")
+                .select("id, code")
                 .eq("active", true)
-                .maybeSingle();
+                .in("code", ["BODEGA", "LABORATORIO"]);
     
         if (locationError) throw locationError;
     
-        if (!laboratory) {
-            throw new Error(
-                "No se encontró la ubicación activa LABORATORIO."
-            );
-        }
-    
-        // 3. Consultar exclusivamente los saldos de LABORATORIO.
-        const { data: balances, error: balanceError } =
-            await supabaseClient
-                .from("inventory_balances")
-                .select("material_id, quantity, loanable")
-                .eq("location_id", laboratory.id);
-    
-        if (balanceError) throw balanceError;
-    
-        const balanceMap = new Map(
-            (balances || []).map(item => [
-                item.material_id,
-                {
-                    quantity: Number(item.quantity) || 0,
-                    loanable: item.loanable === true
-                }
+        const locationMap = new Map(
+            (locations || []).map(location => [
+                location.code,
+                location.id
             ])
         );
     
-        // 4. Incorporar el saldo real del laboratorio al catálogo.
+        const warehouseId = locationMap.get("BODEGA");
+        const laboratoryId = locationMap.get("LABORATORIO");
+    
+        if (!warehouseId || !laboratoryId) {
+            throw new Error(
+                "No se encontraron las ubicaciones activas BODEGA y LABORATORIO."
+            );
+        }
+    
+        // 3. Consultar saldos de ambas ubicaciones.
+        const { data: balances, error: balanceError } =
+            await supabaseClient
+                .from("inventory_balances")
+                .select("material_id, location_id, quantity, loanable")
+                .in("location_id", [warehouseId, laboratoryId]);
+    
+        if (balanceError) throw balanceError;
+    
+        // 4. Organizar saldos por material.
+        const balanceMap = new Map();
+    
+        (balances || []).forEach(balance => {
+    
+            if (!balanceMap.has(balance.material_id)) {
+                balanceMap.set(balance.material_id, {
+                    warehouse: 0,
+                    laboratory: 0,
+                    warehouseExists: false,
+                    laboratoryExists: false,
+                    loanable: false
+                });
+            }
+    
+            const item = balanceMap.get(balance.material_id);
+    
+            if (balance.location_id === warehouseId) {
+                item.warehouse = Number(balance.quantity) || 0;
+                item.warehouseExists = true;
+            }
+    
+            if (balance.location_id === laboratoryId) {
+                item.laboratory = Number(balance.quantity) || 0;
+                item.laboratoryExists = true;
+                item.loanable = balance.loanable === true;
+            }
+        });
+    
+        // 5. Incorporar los saldos al catálogo.
         materialsCatalog = (data || []).map(material => {
-            const balance = balanceMap.get(material.id);
+    
+            const balance = balanceMap.get(material.id) || {};
     
             return {
                 ...material,
-                lab_stock: balance?.quantity || 0,
-                lab_loanable: balance?.loanable === true
+    
+                warehouse_stock: balance.warehouse || 0,
+                lab_stock: balance.laboratory || 0,
+    
+                warehouse_balance_exists:
+                    balance.warehouseExists === true,
+    
+                lab_balance_exists:
+                    balance.laboratoryExists === true,
+    
+                lab_loanable:
+                    balance.loanable === true
             };
         });
     
-        // 5. Actualizar los desplegables existentes.
+        // 6. Actualizar los desplegables de reservas.
         document.querySelectorAll(
             '.material-row select[aria-label="Material o insumo"]'
         ).forEach(select => {
             populateMaterialSelect(select, select.value);
         });
     
-        console.log("Materiales activos:", materialsCatalog.length);
-        console.log("Saldos consultados: LABORATORIO");
+        // 7. Dibujar el módulo de inventario.
+        renderInventoryCards();
+    
+        console.log(
+            "Catálogo cargado:",
+            materialsCatalog.length
+        );
+    
+        console.log(
+            "Existencias consultadas: BODEGA y LABORATORIO"
+        );
     
         return materialsCatalog;
     }
+    
+    
+    // ======================================
+    // GENERAR TARJETAS REALES DE INVENTARIO
+    // ======================================
+    
+    function renderInventoryCards() {
+    
+        const container = document.getElementById("inventoryCards");
+    
+        if (!container) return;
+    
+        // Por ahora no incluimos equipos en este módulo.
+        const inventoryMaterials = materialsCatalog.filter(material =>
+            !String(material.item_type || "")
+                .toLowerCase()
+                .includes("equipo")
+        );
+    
+        document.getElementById("inventoryMaterialsCount")
+            .textContent = inventoryMaterials.length;
+    
+        document.getElementById("inventoryTypesCount")
+            .textContent = new Set(
+                inventoryMaterials.map(material => material.item_type)
+            ).size;
+    
+        document.getElementById("inventoryConnectionStatus")
+            .textContent = "Conectada";
+    
+        document.getElementById("inventoryMovementsCount")
+            .textContent = "Pendiente";
+    
+        if (!inventoryMaterials.length) {
+            container.innerHTML = `
+                <p class="inventory-empty">
+                    No hay materiales activos para mostrar.
+                    El catálogo está conectado correctamente.
+                </p>
+            `;
+            return;
+        }
+    
+        const formatQuantity = value =>
+            new Intl.NumberFormat("es-EC", {
+                maximumFractionDigits: 2
+            }).format(Number(value) || 0);
+    
+        const escapeHTML = value =>
+            String(value ?? "").replace(/[&<>"']/g, char => ({
+                "&": "&amp;",
+                "<": "&lt;",
+                ">": "&gt;",
+                '"': "&quot;",
+                "'": "&#039;"
+            })[char]);
+    
+        container.innerHTML = inventoryMaterials.map(material => {
+    
+            const type = String(material.item_type || "");
+            const normalizedType = type.toLowerCase();
+    
+            const typeKey = normalizedType.includes("consumible")
+                ? "consumible"
+                : normalizedType.includes("reutilizable")
+                    ? "reutilizable"
+                    : "otro";
+    
+            const name = material.description || "Material sin descripción";
+            const brand = material.brand || "Sin marca";
+            const unit = material.unit || "unidades";
+    
+            const codes = material.uitey_code || "Sin código";
+    
+            const locations = [];
+    
+            if (material.warehouse_balance_exists) {
+                locations.push("bodega");
+            }
+    
+            if (material.lab_balance_exists) {
+                locations.push("laboratorio");
+            }
+    
+            const searchText = [
+                name,
+                brand,
+                material.model,
+                codes,
+                type
+            ].filter(Boolean).join(" ").toLowerCase();
+    
+            const loanability = typeKey === "consumible"
+                ? "No aplica: consumible"
+                : material.lab_loanable
+                    ? "Habilitado para préstamo"
+                    : "No habilitado para préstamo";
+    
+            return `
+                <article class="inventory-card"
+                    data-material-id="${escapeHTML(material.id)}"
+                    data-type="${typeKey}"
+                    data-location="${locations.join(" ")}"
+                    data-search="${escapeHTML(searchText)}">
+    
+                    <h3 class="material-name">
+                        ${escapeHTML(name)}
+                    </h3>
+    
+                    <p class="inventory-description">
+                        Marca: ${escapeHTML(brand)}
+                        <br>
+                        Modelo: ${escapeHTML(material.model || "No registrado")}
+                        <br>
+                        Código: ${escapeHTML(codes)}
+                    </p>
+    
+                    <div class="inventory-chips">
+                        <span class="inventory-chip">
+                            ${escapeHTML(type)}
+                        </span>
+    
+                        <span class="inventory-chip">
+                            Unidad: ${escapeHTML(unit)}
+                        </span>
+                    </div>
+    
+                    <div class="inventory-balances">
+    
+                        <div class="inventory-balance">
+                            <span>Bodega</span>
+                            <strong>
+                                ${formatQuantity(material.warehouse_stock)}
+                                ${escapeHTML(unit)}
+                            </strong>
+                        </div>
+    
+                        <div class="inventory-balance">
+                            <span>Laboratorio</span>
+                            <strong>
+                                ${formatQuantity(material.lab_stock)}
+                                ${escapeHTML(unit)}
+                            </strong>
+                        </div>
+    
+                    </div>
+    
+                    <div class="inventory-locations">
+                        <strong>Estado de préstamo:</strong>
+                        ${escapeHTML(loanability)}
+                    </div>
+    
+                </article>
+            `;
+    
+        }).join("");
+    
+        // Aplicar los filtros actuales.
+        filterInventoryCards();
+    }
+
 
     async function loadTechniciansFromSupabase(){
 
